@@ -125,7 +125,7 @@ html[data-theme="light"] #rgb-theme-toggle{
 
 /* ===================== NEON CARD BORDERS (both themes) ===================== */
 .cbi-map,.cbi-section,.ginfo-dashboard .cbi-section,.ginfo-page .cbi-section{
-  position:relative;border:1px solid transparent!important;border-radius:14px!important;
+  position:relative;overflow:visible!important;border:1px solid transparent!important;border-radius:14px!important;
   box-shadow:0 12px 32px rgba(0,0,0,.32)!important;padding:16px!important;margin-bottom:16px!important;
 }
 .cbi-map::before,.cbi-section::before,.ginfo-dashboard .cbi-section::before,.ginfo-page .cbi-section::before{
@@ -135,7 +135,7 @@ html[data-theme="light"] #rgb-theme-toggle{
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
   -webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none;z-index:1;
 }
-.cbi-map>*,.cbi-section>*,.ginfo-dashboard .cbi-section>*,.ginfo-page .cbi-section>*{position:relative;z-index:2}
+/* Do NOT set z-index on .cbi-map>* / .cbi-section>* — prevents trapping fixed modals */
 
 /* ================================================================
    DARK MODE - GLOBAL RESET (every surface, every text node)
@@ -830,3 +830,197 @@ html[data-theme="light"] .rgb-skywalker-login a{color:#1d4ed8!important;text-dec
   font-size:11.5px;font-weight:700;border:1px solid currentColor;opacity:.92;
 }
 .rgb-apk-badge:hover{opacity:1;text-decoration:underline!important}
+/* ===================== MODALS, DIALOGS & OVERLAYS (LuCI + Passwall + 3rd-Party) ===================== */
+#maincontent,.container,.cbi-map,.cbi-section{
+  overflow:visible!important;
+}
+#modal_overlay{
+  position:fixed!important;
+  z-index:999990!important;
+  background:rgba(2,6,23,.72)!important;
+  backdrop-filter:blur(3px);
+}
+#modal-mask{
+  position:fixed!important;
+  top:0!important;left:0!important;right:0!important;bottom:0!important;
+  width:100vw!important;height:100vh!important;
+  z-index:999998!important;
+  background:rgba(2,6,23,.72)!important;
+  backdrop-filter:blur(3px);
+}
+#modal_overlay > .modal,
+.modal,
+.cbi-modal,
+.uci-dialog,
+#add_link_div,
+#reassign_group_div,
+#cbi-passwall-nodes-add_link,
+#upload-modal,
+.up-modal,
+.up-modal-content,
+div[id*="modal"]:not(#modal_overlay):not(#modal-mask):not([id*="container"]){
+  z-index:999999!important;
+}
+#modal_overlay > .modal,
+.modal,
+.cbi-modal,
+.uci-dialog,
+#add_link_div,
+#reassign_group_div,
+#cbi-passwall-nodes-add_link,
+.up-modal-content{
+  max-height:85vh!important;
+  overflow-y:auto!important;
+  overflow-x:hidden!important;
+}
+#add_link_div,
+#reassign_group_div,
+#cbi-passwall-nodes-add_link{
+  position:fixed!important;
+  width:min(92vw,540px)!important;
+  max-width:540px!important;
+  border-radius:14px!important;
+  padding:20px!important;
+  pointer-events:auto!important;
+}
+#add_link_div:not(.rgb-dragged),
+#reassign_group_div:not(.rgb-dragged),
+#cbi-passwall-nodes-add_link:not(.rgb-dragged){
+  left:50%!important;
+  top:50%!important;
+  transform:translate(-50%,-50%)!important;
+}
+.rgb-dragged{
+  position:fixed!important;
+  transform:none!important;
+  margin:0!important;
+  z-index:999999!important;
+}
+.rgb-drag-handle{
+  cursor:move!important;
+  user-select:none!important;
+  -webkit-user-select:none!important;
+  touch-action:none!important;
+  width:100%;
+  padding:4px 8px 8px!important;
+  margin-bottom:8px!important;
+  border-bottom:1px dashed rgba(148,163,184,.35)!important;
+}
+.rgb-drag-handle::before{
+  content:"⋮⋮ ";
+  opacity:.65;
+  font-weight:700;
+  letter-spacing:-1px;
+}
+#upload-modal,.up-modal{
+  position:fixed!important;
+  inset:0!important;
+  z-index:999998!important;
+  background:rgba(2,6,23,.72)!important;
+  pointer-events:auto!important;
+}
+.up-modal-content{
+  position:relative!important;
+  border-radius:14px!important;
+  pointer-events:auto!important;
+}
+
+/* Dark mode modal surface & controls */
+html[data-theme="dark"] #modal_overlay > .modal,
+html[data-theme="dark"] .modal,
+html[data-theme="dark"] #add_link_div,
+html[data-theme="dark"] #reassign_group_div,
+html[data-theme="dark"] #cbi-passwall-nodes-add_link,
+html[data-theme="dark"] .up-modal-content{
+  background:#131829!important;
+  background-color:#131829!important;
+  color:#f1f5f9!important;
+  border:1px solid rgba(56,189,248,.48)!important;
+  box-shadow:0 24px 64px rgba(0,0,0,.78),0 0 24px rgba(56,189,248,.22)!important;
+}
+html[data-theme="dark"] #add_link_div h3,
+html[data-theme="dark"] #reassign_group_div h3,
+html[data-theme="dark"] .up-modal-content h3,
+html[data-theme="dark"] #modal_overlay > .modal h4{
+  background:transparent!important;
+  color:#f8fafc!important;
+}
+html[data-theme="dark"] #nodes_link,
+html[data-theme="dark"] #add_link_div textarea,
+html[data-theme="dark"] #add_link_div input[type="text"],
+html[data-theme="dark"] #reassign_group_div input[type="text"],
+html[data-theme="dark"] #add_link_div .custom-dropdown,
+html[data-theme="dark"] #reassign_group_div .custom-dropdown,
+html[data-theme="dark"] #add_link_div .custom-dropdown .selected-display,
+html[data-theme="dark"] #reassign_group_div .custom-dropdown .selected-display,
+html[data-theme="dark"] #add_link_div .custom-dropdown .dropdown-list,
+html[data-theme="dark"] #reassign_group_div .custom-dropdown .dropdown-list,
+html[data-theme="dark"] #add_link_div .custom-dropdown .dropdown-item,
+html[data-theme="dark"] #reassign_group_div .custom-dropdown .dropdown-item{
+  background:#0f172a!important;
+  background-color:#0f172a!important;
+  color:#f8fafc!important;
+  border-color:#475569!important;
+}
+html[data-theme="dark"] #add_link_div .custom-dropdown .dropdown-item:hover,
+html[data-theme="dark"] #reassign_group_div .custom-dropdown .dropdown-item:hover,
+html[data-theme="dark"] #add_link_div .custom-dropdown .dropdown-item.selected,
+html[data-theme="dark"] #reassign_group_div .custom-dropdown .dropdown-item.selected{
+  background:#1e293b!important;
+  color:#38bdf8!important;
+}
+html[data-theme="dark"] #nodes_link_text{
+  color:#fb7185!important;
+}
+
+/* Light mode modal surface & controls */
+html[data-theme="light"] #modal_overlay > .modal,
+html[data-theme="light"] .modal,
+html[data-theme="light"] #add_link_div,
+html[data-theme="light"] #reassign_group_div,
+html[data-theme="light"] #cbi-passwall-nodes-add_link,
+html[data-theme="light"] .up-modal-content{
+  background:#ffffff!important;
+  background-color:#ffffff!important;
+  color:#0f172a!important;
+  border:1px solid #cbd5e1!important;
+  box-shadow:0 24px 60px rgba(15,23,42,.28)!important;
+}
+html[data-theme="light"] #add_link_div h3,
+html[data-theme="light"] #reassign_group_div h3,
+html[data-theme="light"] .up-modal-content h3,
+html[data-theme="light"] #modal_overlay > .modal h4{
+  background:transparent!important;
+  color:#0f172a!important;
+}
+html[data-theme="light"] #nodes_link,
+html[data-theme="light"] #add_link_div textarea,
+html[data-theme="light"] #add_link_div input[type="text"],
+html[data-theme="light"] #reassign_group_div input[type="text"],
+html[data-theme="light"] #add_link_div .custom-dropdown,
+html[data-theme="light"] #reassign_group_div .custom-dropdown,
+html[data-theme="light"] #add_link_div .custom-dropdown .selected-display,
+html[data-theme="light"] #reassign_group_div .custom-dropdown .selected-display,
+html[data-theme="light"] #add_link_div .custom-dropdown .dropdown-list,
+html[data-theme="light"] #reassign_group_div .custom-dropdown .dropdown-list,
+html[data-theme="light"] #add_link_div .custom-dropdown .dropdown-item,
+html[data-theme="light"] #reassign_group_div .custom-dropdown .dropdown-item{
+  background:#ffffff!important;
+  background-color:#ffffff!important;
+  color:#0f172a!important;
+  border-color:#cbd5e1!important;
+}
+html[data-theme="light"] #add_link_div .custom-dropdown .dropdown-item:hover,
+html[data-theme="light"] #reassign_group_div .custom-dropdown .dropdown-item:hover,
+html[data-theme="light"] #add_link_div .custom-dropdown .dropdown-item.selected,
+html[data-theme="light"] #reassign_group_div .custom-dropdown .dropdown-item.selected{
+  background:#e0f2fe!important;
+  color:#0369a1!important;
+}
+html[data-theme="light"] #nodes_link_text{
+  color:#dc2626!important;
+}
+#add_link_div .custom-dropdown .dropdown-list,
+#reassign_group_div .custom-dropdown .dropdown-list{
+  z-index:100001!important;
+}

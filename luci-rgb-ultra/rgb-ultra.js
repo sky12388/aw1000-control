@@ -277,14 +277,105 @@
     }
   }
 
+  /* Floating & Draggable Modal Windows (LuCI + Passwall + 3rd-Party) */
+  function portalModalsToBody() {
+    if (!document.body) return;
+    var ids = ['modal-mask', 'add_link_div', 'reassign_group_div', 'cbi-passwall-nodes-add_link'];
+    for (var i = 0; i < ids.length; i++) {
+      var el = document.getElementById(ids[i]);
+      if (el && el.parentElement && el.parentElement !== document.body) {
+        document.body.appendChild(el);
+      }
+    }
+  }
+
+  function makeModalDraggable(modal) {
+    if (!modal || modal.getAttribute('data-rgb-drag-bound') === '1') return;
+    var handle = modal.querySelector('h3, h4, .modal-header, .modal-title');
+    if (!handle) return;
+
+    modal.setAttribute('data-rgb-drag-bound', '1');
+    handle.classList.add('rgb-drag-handle');
+    if (!handle.title) handle.title = 'Drag to move window';
+
+    var dragging = false;
+    var startX = 0, startY = 0, origLeft = 0, origTop = 0;
+
+    function getPoint(e) {
+      if (e.touches && e.touches.length) return { x: e.touches[0].clientX, y: e.touches[0].clientY };
+      return { x: e.clientX, y: e.clientY };
+    }
+
+    function onStart(e) {
+      if (e.type === 'mousedown' && e.button !== 0) return;
+      var tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+      if (tag === 'input' || tag === 'button' || tag === 'select' || tag === 'textarea' || tag === 'a') return;
+
+      var rect = modal.getBoundingClientRect();
+      origLeft = rect.left;
+      origTop = rect.top;
+      var pt = getPoint(e);
+      startX = pt.x;
+      startY = pt.y;
+      dragging = true;
+
+      modal.classList.add('rgb-dragged');
+      modal.style.setProperty('position', 'fixed', 'important');
+      modal.style.setProperty('margin', '0', 'important');
+      modal.style.setProperty('transform', 'none', 'important');
+      modal.style.setProperty('left', Math.round(origLeft) + 'px', 'important');
+      modal.style.setProperty('top', Math.round(origTop) + 'px', 'important');
+      if (e.cancelable) e.preventDefault();
+    }
+
+    function onMove(e) {
+      if (!dragging) return;
+      var pt = getPoint(e);
+      var dx = pt.x - startX;
+      var dy = pt.y - startY;
+      var w = modal.offsetWidth || 300;
+      var maxLeft = Math.max(0, window.innerWidth - Math.min(w, 80));
+      var minLeft = Math.min(0, -(w - 80));
+      var nextLeft = Math.max(minLeft, Math.min(maxLeft, origLeft + dx));
+      var nextTop = Math.max(0, Math.min(window.innerHeight - 48, origTop + dy));
+      modal.style.setProperty('left', Math.round(nextLeft) + 'px', 'important');
+      modal.style.setProperty('top', Math.round(nextTop) + 'px', 'important');
+      if (e.cancelable) e.preventDefault();
+    }
+
+    function onEnd() {
+      dragging = false;
+    }
+
+    handle.addEventListener('mousedown', onStart);
+    handle.addEventListener('touchstart', onStart, { passive: false });
+    window.addEventListener('mousemove', onMove);
+    window.addEventListener('touchmove', onMove, { passive: false });
+    window.addEventListener('mouseup', onEnd);
+    window.addEventListener('touchend', onEnd);
+    window.addEventListener('touchcancel', onEnd);
+  }
+
+  function enhanceModals() {
+    portalModalsToBody();
+    var modals = document.querySelectorAll(
+      '#add_link_div, #reassign_group_div, #cbi-passwall-nodes-add_link, #modal_overlay > .modal, .modal, .up-modal-content'
+    );
+    for (var i = 0; i < modals.length; i++) {
+      makeModalDraggable(modals[i]);
+    }
+  }
+
   document.addEventListener('DOMContentLoaded', function () {
     mountThemeToggle();
     mountSkywalkerBranding();
     enhanceStartupTable();
+    enhanceModals();
     scan(document);
     var observer = new MutationObserver(function (records) {
       enhanceStartupTable();
       mountSkywalkerBranding();
+      enhanceModals();
       for (var i = 0; i < records.length; i++) {
         var target = records[i].target;
         if (target && target.nodeType === 1 && target.hasAttribute(MARK)) continue;
