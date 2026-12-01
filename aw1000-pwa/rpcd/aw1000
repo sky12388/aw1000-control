@@ -80,6 +80,8 @@ case "$1" in
 		json_close_object
 		json_add_object "rf_autopilot_get"
 		json_close_object
+		json_add_object "profile_get"
+		json_close_object
 		json_add_object "wifi_set"
 			json_add_string "radio" "ra0|rai0"
 			json_add_string "ssid" "string"
@@ -134,6 +136,12 @@ case "$1" in
 		json_close_object
 		json_add_object "rf_autopilot_set"
 			json_add_string "action" "enable|disable|heal_now|clear_log|force_5g|lte_only|auto"
+		json_close_object
+		json_add_object "sim_profile_set"
+			json_add_string "profile" "yes5g|eastel|xox|auto"
+		json_close_object
+		json_add_object "vpn_node_set"
+			json_add_string "node" "node_id|off"
 		json_close_object
 		json_dump
 		;;
@@ -1111,6 +1119,195 @@ LUA
 						echo '{"ok":false,"error":"Invalid action (use enable|disable|heal_now|clear_log|force_5g|lte_only|auto)"}'
 						;;
 				esac
+				;;
+
+			profile_get)
+				/usr/bin/lua - <<'LUA'
+local json = require("luci.jsonc")
+local function cmd_out(c)
+	local p = io.popen(c .. " 2>/dev/null")
+	if not p then return "" end
+	local s = p:read("*a") or ""
+	p:close()
+	return s
+end
+local function read_file(p)
+	local f = io.open(p, "r")
+	if not f then return "" end
+	local s = f:read("*a") or ""
+	f:close()
+	return s
+end
+
+local gt_raw = cmd_out("mipc_wan_cli --at 'AT+GTACT?'")
+if gt_raw == "" then gt_raw = cmd_out("/bin/modem_status --run_atcmd 'AT+GTACT?'") end
+local cur_gt = gt_raw:match("%+GTACT:%s*([^\r\n]+)") or ""
+
+local sim_prof = read_file("/etc/aw1000-sim-profile"):gsub("[^a-z0-9_%-]", "")
+if sim_prof == "" then
+	if cur_gt:match("^14.*5078") then sim_prof = "yes5g"
+	elseif cur_gt:match("^17,6") then sim_prof = "eastel"
+	elseif cur_gt:match("^20,6,3") then sim_prof = "auto"
+	else sim_prof = "auto" end
+end
+
+local pw_installed = (os.execute("[ -x /etc/init.d/passwall ]") == 0)
+local pw_en = (cmd_out("uci -q get passwall.@global[0].enabled"):gsub("%s+", "") == "1")
+local pw_node = cmd_out("uci -q get passwall.@global[0].tcp_node"):gsub("%s+", "")
+
+local nodes_map = {}
+local nodes_order = {}
+if pw_installed then
+	local uci_dump = cmd_out("uci -q show passwall")
+	for line in uci_dump:gmatch("[^\r\n]+") do
+		local sid = line:match("^passwall%.([A-Za-z0-9_]+)=nodes$")
+		if sid then
+			nodes_map[sid] = { id = sid, label = sid, group = "", protocol = "" }
+			table.insert(nodes_order, sid)
+		else
+			local s, k, v = line:match("^passwall%.([A-Za-z0-9_]+)%.([A-Za-z0-9_]+)='(.*)'$")
+			if s and nodes_map[s] then
+				if k == "remarks" and v ~= "" then nodes_map[s].label = v
+				elseif k == "group" then nodes_map[s].group = v
+				elseif k == "protocol" then nodes_map[s].protocol = v end
+			end
+		end
+	end
+end
+
+local vpn_nodes = {}
+for _, sid in ipairs(nodes_order) do
+	local n = nodes_map[sid]
+	if n.protocol ~= "_shunt" then
+		table.insert(vpn_nodes, n)
+	end
+end
+
+local vpn_active = (pw_en and pw_node ~= "") and pw_node or "off"
+local vpn_label = "Direct (VPN OFF)"
+if vpn_active ~= "off" then
+	vpn_label = (nodes_map[vpn_active] and nodes_map[vpn_active].label) or vpn_active
+end
+
+local ap_en = (os.execute("/etc/init.d/aw1000-rf-autopilot enabled >/dev/null 2>&1") == 0)
+local fo_en = (os.execute("grep -q 'aw1000-pw-failover.sh' /etc/crontabs/root 2>/dev/null") == 0)
+local fo_last = cmd_out("tail -n 1 /tmp/aw1000-pw-failover.log"):gsub("[\r\n]+$", "")
+
+io.write(json.stringify({
+	ok = true,
+	sim_profile = sim_prof,
+	gtact = cur_gt,
+	passwall_installed = pw_installed,
+	vpn_enabled = pw_en,
+	vpn_node = vpn_active,
+	vpn_label = vpn_label,
+	vpn_nodes = vpn_nodes,
+	rf_autopilot = ap_en,
+	failover_active = fo_en,
+	failover_last = fo_last
+}) .. "\n")
+LUA
+				;;
+
+			sim_profile_set)
+				read -r input
+				json_load "$input" 2>/dev/null || true
+				json_get_var prof profile 2>/dev/null || true
+				ensure_ttl64() {
+					while iptables -t mangle -D POSTROUTING -m comment --comment 3ginfo_ttl -j TTL --ttl-set 64 2>/dev/null; do :; done
+					iptables -t mangle -A POSTROUTING -m comment --comment 3ginfo_ttl -j TTL --ttl-set 64 2>/dev/null || true
+					while ip6tables -t mangle -D POSTROUTING -m comment --comment 3ginfo_ttl -j HL --hl-set 64 2>/dev/null; do :; done
+					ip6tables -t mangle -A POSTROUTING -m comment --comment 3ginfo_ttl -j HL --hl-set 64 2>/dev/null || true
+				}
+				case "$prof" in
+					yes5g)
+						echo "yes5g" > /etc/aw1000-sim-profile
+						cur_pw_node=$(uci -q get passwall.@global[0].tcp_node)
+						if [ -z "$cur_pw_node" ] || [ "$cur_pw_node" = "nil" ]; then
+							cur_pw_node=$(uci -q show passwall | awk -F'[.=]' '$3=="nodes"{n=$2} $3=="protocol" && $4=="_shunt"{if(n==$2) n=""} END{print n}')
+						fi
+						(
+							/etc/init.d/aw1000-rf-autopilot stop >/dev/null 2>&1 || true
+							/etc/init.d/aw1000-rf-autopilot disable >/dev/null 2>&1 || true
+							mipc_wan_cli --at 'AT+GTACT=14,,,5078' >/dev/null 2>&1 || $MODEM_STATUS --run_atcmd 'AT+GTACT=14,,,5078' >/dev/null 2>&1 || true
+							ensure_ttl64
+							if [ -x /etc/init.d/passwall ] && [ -n "$cur_pw_node" ]; then
+								uci set passwall.@global[0].enabled='1'
+								uci set passwall.@global[0].tcp_node="$cur_pw_node"
+								uci set passwall.@global[0].udp_node='tcp'
+								uci set passwall.@global[0].tcp_proxy_mode='proxy'
+								uci set passwall.@global[0].udp_proxy_mode='proxy'
+								uci set passwall.@global[0].chn_list='0'
+								uci set passwall.@global[0].use_direct_list='0'
+								uci set passwall.@global[0].use_gfw_list='0'
+								uci set passwall.@global[0].chinadns_ng_default_tag='gfw'
+								uci set passwall.@global[0].filter_proxy_ipv6='1'
+								uci set passwall.@global_forwarding[0].tcp_redir_ports='1:65535'
+								uci set passwall.@global_forwarding[0].udp_redir_ports='1:65535'
+								uci commit passwall
+								/etc/init.d/passwall restart >/dev/null 2>&1 || true
+							fi
+						) </dev/null >/dev/null 2>&1 &
+						printf '{"ok":true,"profile":"yes5g","gtact":"14,,,5078","vpn":"%s","rf_autopilot":false,"msg":"YES 5G SA n78 profile applied"}\n' "${cur_pw_node:-off}"
+						;;
+					eastel|xox)
+						echo "$prof" > /etc/aw1000-sim-profile
+						(
+							mipc_wan_cli --at 'AT+GTACT=17,6,,101,103,107,128,5078' >/dev/null 2>&1 || $MODEM_STATUS --run_atcmd 'AT+GTACT=17,6,,101,103,107,128,5078' >/dev/null 2>&1 || true
+							ensure_ttl64
+							if [ -x /etc/init.d/passwall ]; then
+								uci set passwall.@global[0].enabled='0'
+								uci commit passwall
+								/etc/init.d/passwall stop >/dev/null 2>&1 || true
+							fi
+							/etc/init.d/aw1000-rf-autopilot enable >/dev/null 2>&1 || true
+							/etc/init.d/aw1000-rf-autopilot restart >/dev/null 2>&1 || true
+						) </dev/null >/dev/null 2>&1 &
+						printf '{"ok":true,"profile":"%s","gtact":"17,6,,101,103,107,128,5078","vpn":"off","rf_autopilot":true,"msg":"%s 5G NSA + Direct WAN applied"}\n' "$prof" "$prof"
+						;;
+					auto)
+						echo "auto" > /etc/aw1000-sim-profile
+						(
+							mipc_wan_cli --at 'AT+GTACT=20,6,3' >/dev/null 2>&1 || $MODEM_STATUS --run_atcmd 'AT+GTACT=20,6,3' >/dev/null 2>&1 || true
+							if [ -x /etc/init.d/passwall ]; then
+								uci set passwall.@global[0].enabled='0'
+								uci commit passwall
+								/etc/init.d/passwall stop >/dev/null 2>&1 || true
+							fi
+						) </dev/null >/dev/null 2>&1 &
+						echo '{"ok":true,"profile":"auto","gtact":"20,6,3","vpn":"off","msg":"Auto all-bands + Direct WAN applied"}'
+						;;
+					*)
+						echo '{"ok":false,"error":"Invalid SIM profile (use yes5g|eastel|xox|auto)"}'
+						;;
+				esac
+				;;
+
+			vpn_node_set)
+				read -r input
+				json_load "$input" 2>/dev/null || true
+				json_get_var node node 2>/dev/null || true
+				if [ "$node" = "off" ]; then
+					(
+						uci set passwall.@global[0].enabled='0'
+						uci commit passwall
+						/etc/init.d/passwall stop >/dev/null 2>&1 || true
+					) </dev/null >/dev/null 2>&1 &
+					echo '{"ok":true,"node":"off","label":"Direct (VPN OFF)","vpn_enabled":false}'
+				elif printf '%s' "$node" | grep -Eq '^[A-Za-z0-9_]+$' && [ "$(uci -q get "passwall.${node}")" = "nodes" ]; then
+					(
+						uci set passwall.@global[0].enabled='1'
+						uci set passwall.@global[0].tcp_node="$node"
+						uci set passwall.@global[0].udp_node='tcp'
+						uci commit passwall
+						date +%s > /tmp/pw_failover_ts
+						/etc/init.d/passwall restart >/dev/null 2>&1 || true
+					) </dev/null >/dev/null 2>&1 &
+					lbl=$(uci -q get "passwall.${node}.remarks")
+					printf '{"ok":true,"node":"%s","label":"%s","vpn_enabled":true}\n' "$node" "${lbl:-$node}"
+				else
+					echo '{"ok":false,"error":"Invalid or unknown Passwall node ID"}'
+				fi
 				;;
 		esac
 		;;

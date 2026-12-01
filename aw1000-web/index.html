@@ -47,12 +47,12 @@
         <div class="eyebrow">OpenWrt · MT6890 · Fibocom FG360 · Developed by Skywalker</div>
         <h1>Supercharged 5G Control for Your <span class="text-rgb">AW1000 Ultra</span></h1>
         <p class="hero-desc">
-          A blazing-fast 52 KB Progressive Web App hosted directly on your router (<code class="mono">/app</code>),
+          A blazing-fast 53 KB Progressive Web App hosted directly on your router (<code class="mono">/app</code>),
           a 645 KB native Android companion APK, and our 100% standalone native
-          <strong>SkywalkerRGB LuCI Theme</strong> (<code class="mono">luci-theme-skywalker-rgb</code>) that completely
-          replaces stock Bootstrap. Monitor 5G/LTE Carrier Aggregation, align antennas by ear, lock 5G/4G bands &amp;
-          PCI cells, run 15 front-panel LED FX modes &amp; band-safe RF Auto-Pilot, and manage services, packages,
-          TTL, IMEI, Wi-Fi, SMS, and NetBird — locally on LAN or remotely over VPN.
+          <strong>SkyOS / SkywalkerRGB Web UI</strong> (<code class="mono">luci-theme-skywalker-rgb</code>) that completely
+          replaces stock Bootstrap with floating draggable modals. Monitor 5G/LTE Carrier Aggregation, align antennas by ear,
+          switch SIM profiles &amp; Passwall VPN nodes in 1 click, lock 5G/4G bands &amp; PCI cells, run 15 front-panel LED FX
+          modes &amp; band-safe RF Auto-Pilot, and manage services, packages, TTL, IMEI, Wi-Fi, SMS, and NetBird — locally on LAN or remotely over VPN.
         </p>
         <div class="hero-actions">
           <a class="btn btn-green" href="https://github.com/sky12388/aw1000-control/releases/download/v1.0.14/AW1000-Control-v1.0.14.apk">
@@ -63,11 +63,11 @@
           </a>
         </div>
         <div class="hero-stats">
-          <span><strong>SkywalkerRGB</strong> Native LuCI</span>
+          <span><strong>SkyOS</strong> (SkywalkerRGB)</span>
           <span>·</span>
-          <span><strong>51.9 KB</strong> gzipped PWA</span>
+          <span><strong>53.4 KB</strong> gzipped PWA</span>
           <span>·</span>
-          <span><strong>15 LED FX</strong> + RF Auto-Pilot</span>
+          <span><strong>1-Click</strong> SIM &amp; VPN Switcher</span>
           <span>·</span>
           <span><strong>/rom</strong> Hard-Reset Ready</span>
         </div>
@@ -156,11 +156,11 @@
       </div>
     </section>
 
-    <!-- SkywalkerRGB Native Theme Showcase -->
+    <!-- SkyOS / SkywalkerRGB Native Theme Showcase -->
     <section id="rgb-luci" class="section">
       <div class="section-head">
-        <h2>SkywalkerRGB — Standalone Native LuCI Theme</h2>
-        <p>Engineered exclusively for <strong>AW1000_5G_ULTRA</strong> (<code class="mono">v1.0.15-universal</code>): <code class="mono">luci-theme-skywalker-rgb</code> completely replaces stock Bootstrap with a zero-bloat, hard-reset-ready Dark &amp; Light LuCI experience.</p>
+        <h2>SkyOS — Powered by SkywalkerRGB</h2>
+        <p>Engineered exclusively for <strong>AW1000_5G_ULTRA</strong> (<code class="mono">v1.0.15-universal</code>): <code class="mono">luci-theme-skywalker-rgb</code> rebrands the router UI to <strong>SkyOS</strong>, removes stock Bootstrap completely, and upgrades every popup/modal into a floating draggable window.</p>
       </div>
 
       <div class="grid-2">
@@ -169,49 +169,48 @@
           <span class="badge" style="width:fit-content;margin-bottom:6px;">100% Standalone Native Theme · Zero Bootstrap Bloat</span>
           <h3>Replaces <code class="mono">luci-theme-bootstrap</code> Completely</h3>
           <p>
-            <strong>SkywalkerRGB</strong> (<code class="mono">/luci-static/skywalker-rgb</code>) removes stock
+            <strong>SkyOS / SkywalkerRGB</strong> (<code class="mono">/luci-static/skywalker-rgb</code>) removes stock
             <code class="mono">luci-theme-bootstrap</code> and its <code class="mono">opkg</code> metadata completely —
-            zero Bootstrap bloat, zero CSS conflicts, and zero contrast leaks — while keeping core LuCI
-            (<strong>System</strong>, <strong>Network</strong>, and <strong>Modem / Cellular Network Info</strong>) fast and 100% intact.
+            zero Bootstrap bloat, zero CSS conflicts, and zero modal clipping — while keeping core OpenWrt modules
+            (<strong>System</strong>, <strong>Network</strong>, <strong>PassWall</strong>, and <strong>Modem / Cellular Network Info</strong>) fast and 100% intact.
           </p>
           <p style="margin-top:8px;">
-            <strong>OLED Dark &amp; Crisp Light Mode + Dynamic RGB Accents:</strong> Smooth animated RGB gradient
-            borders, glowing pill navigation, persistent <code class="mono">Dark / Light</code> toggle
-            (<code class="mono">localStorage</code>), and readable high-contrast modem telemetry panels with true 1:1
-            weighted 5G NR / 4G signal percentages.
+            <strong>Floating Draggable Modals + OLED Dark &amp; Crisp Light Mode:</strong> Mouse &amp; touch draggable dialog headers
+            (PassWall &amp; system modals always float at top <code class="mono">z-index: 999999</code>), animated RGB borders,
+            persistent <code class="mono">Dark / Light</code> toggle, and 1:1 weighted 5G NR / 4G signal percentages.
           </p>
           <div class="mini-metrics tabular" style="margin-top:6px;">
             <div class="mini-stat">
-              <span>Theme Package</span>
-              <strong>SkywalkerRGB</strong>
+              <span>Web UI Brand</span>
+              <strong>SkyOS</strong>
             </div>
             <div class="mini-stat">
               <span>Bootstrap Left</span>
               <strong style="color:#00E676;">0 Bytes</strong>
             </div>
             <div class="mini-stat">
-              <span>Contrast Audit</span>
-              <strong style="color:#00E676;">0 Errors</strong>
+              <span>Modals &amp; Contrast</span>
+              <strong style="color:#00E676;">Draggable · 0 Errors</strong>
             </div>
           </div>
         </article>
 
         <article class="card">
           <div class="card-top-bar net"></div>
-          <span class="badge" style="width:fit-content;margin-bottom:6px;">/rom Hard-Reset Ready · 3-Guard Brick-Free Installer</span>
-          <h3>Survives <code class="mono">firstboot</code> + Built-In <code class="mono">/app</code> PWA &amp; APK</h3>
+          <span class="badge" style="width:fit-content;margin-bottom:6px;">/rom Hard-Reset Ready · Universal 1-Click Switcher</span>
+          <h3>Survives <code class="mono">firstboot</code> + Universal 1-Click SIM &amp; VPN Switcher</h3>
           <p>
+            <strong>Universal 1-Click SIM &amp; VPN Switcher (<code class="mono">/app</code> PWA <code class="mono">v41</code>):</strong>
+            Switch carrier profiles (<code class="mono">YES 5G</code> SA n78, <code class="mono">Eastel</code>, <code class="mono">XOX</code>,
+            <code class="mono">Auto</code>) and auto-discovered PassWall VPN nodes in 1 tap from your browser or Android APK —
+            with zero hardcoded personal servers so it works cleanly on any AW1000 worldwide.
+          </p>
+          <p style="margin-top:8px;">
             <strong>Hard-Reset / <code class="mono">/rom</code>-Ready &amp; Brick-Free Universal Installer:</strong>
             Baked directly into <code class="mono">/rom</code> on our universal <code class="mono">sysupgrade</code>
             SquashFS image (survives <code class="mono">firstboot</code> factory resets), or safely deployed on any
-            MediaTek MT6890 Telstra AW1000 (RJ11 &amp; non-RJ11) via our 3-guard brick-free 1-Click Installer
+            MediaTek MT6890 Telstra AW1000 via our 3-guard brick-free 1-Click Installer
             (hardware check, 30 MB free-space &amp; SHA-256 verification, plus atomic <code class="mono">--restore</code> rollback).
-          </p>
-          <p style="margin-top:8px;">
-            <strong>Built-In Mobile PWA (<code class="mono">/app</code>) &amp; Android APK Integration:</strong>
-            Direct companion to the <code class="mono">/app</code> mobile dashboard (15 LED FX modes, RF Auto-Pilot,
-            Band Lock, Beeper Alignment) with clickable <strong>"AW1000_5G_ULTRA — Developed by Skywalker"</strong>
-            branding on login, header, footer, and SSH banner.
           </p>
           <div class="dl-list" style="margin-top:6px;">
             <a class="btn btn-primary" href="https://github.com/sky12388/aw1000-control/releases/download/v1.0.15-universal/AW1000-5G-ULTRA-Universal-Installer.sh">

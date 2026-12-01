@@ -761,6 +761,86 @@ function renderLoadingSkeleton() {
 // Screen 1: Home / Dashboard (Hero Screen)
 // ============================================================================
 
+function renderSimVpnSwitcherCard() {
+  const disabled = !state.editMode ? "disabled" : "";
+  const prof = state.simVpnProfile || {};
+  const activeSimProf = prof.sim_profile || "auto";
+  const activeVpnNode = prof.vpn_enabled === false ? "off" : (prof.vpn_node || "off");
+  const activeVpnLabel = prof.vpn_label || (activeVpnNode === "off" ? "Direct (VPN OFF)" : activeVpnNode);
+  const switchBusy = Boolean(state.profileSwitchBusy);
+  const discoveredNodes = Array.isArray(prof.vpn_nodes) ? prof.vpn_nodes : [];
+
+  const simPresets = [
+    { id: "yes5g",  label: "YES 5G",  sub: "SA n78 · VPN ON" },
+    { id: "eastel", label: "Eastel",  sub: "5G NSA · Direct" },
+    { id: "xox",    label: "XOX",     sub: "5G NSA · Direct" },
+    { id: "auto",   label: "Auto",    sub: "All Bands · Direct" }
+  ];
+  const vpnPresets = [
+    ...discoveredNodes.map((n) => ({
+      id: n.id,
+      label: n.label || n.id,
+      sub: [n.group, (n.protocol || "proxy").toUpperCase()].filter(Boolean).join(" · ")
+    })),
+    { id: "off", label: "VPN OFF", sub: "Direct Carrier WAN" }
+  ];
+
+  return `
+    <!-- 1-Click SIM & VPN Quick Switcher -->
+    <article class="card" style="margin-bottom:14px;">
+      <div class="card-accent-bar primary"></div>
+      <div class="card-header flex-wrap gap-2">
+        <div class="card-title-wrap min-w-0">
+          <div class="card-icon primary">${ICONS.cellular}</div>
+          <div class="card-title-text min-w-0">
+            <h1 class="card-title">1-Click SIM &amp; VPN Switcher</h1>
+            <p class="card-subtitle">Active VPN: <strong style="color:var(--accent-cyan,#38bdf8);">${escapeHtml(activeVpnLabel)}</strong>${prof.gtact ? ` · <code class="mono">${escapeHtml(prof.gtact)}</code>` : ""}</p>
+          </div>
+        </div>
+        <span class="badge ${prof.failover_active ? "ok" : ""}" style="font-size:11px;">
+          ${prof.failover_active ? "Auto-Failover: ON (1m)" : "Manual Mode"}
+        </span>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:12px;">
+        <div>
+          <div class="rf-stat-label" style="margin-bottom:6px;">SIM Card Profile (Band Lock + Autopilot + VPN)</div>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(125px,1fr)); gap:8px;">
+            ${simPresets.map((p) => {
+              const isAct = activeSimProf === p.id;
+              return `
+                <button class="btn ${isAct ? "btn-primary-net" : "btn-secondary"}" data-action="sim-profile-set" data-sim-profile="${p.id}"
+                  ${disabled} ${switchBusy ? "disabled" : ""}
+                  style="display:flex; flex-direction:column; align-items:flex-start; padding:9px 12px; gap:2px; text-align:left; opacity:${disabled ? "0.88" : "1"}; ${isAct ? "color:#FFFFFF; box-shadow:0 0 14px rgba(56,189,248,.35);" : "color:var(--text-primary);"}">
+                  <span style="font-weight:800; font-size:13px; color:inherit;">${isAct ? "● " : ""}${p.label}</span>
+                  <span style="font-size:11px; color:inherit; opacity:${isAct ? "0.92" : "0.78"};">${p.sub}</span>
+                </button>`;
+            }).join("")}
+          </div>
+        </div>
+
+        <div>
+          <div class="rf-stat-label" style="margin-bottom:6px;">Passwall VPN Server Switcher</div>
+          <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:8px;">
+            ${vpnPresets.map((v) => {
+              const isAct = activeVpnNode === v.id;
+              const cls = isAct ? (v.id === "off" ? "btn-danger-signal" : "btn-primary-net") : "btn-secondary";
+              return `
+                <button class="btn ${cls}" data-action="vpn-node-set" data-vpn-node="${v.id}"
+                  ${disabled} ${switchBusy ? "disabled" : ""}
+                  style="display:flex; flex-direction:column; align-items:flex-start; padding:9px 12px; gap:2px; text-align:left; opacity:${disabled ? "0.88" : "1"}; ${isAct ? "color:#FFFFFF; box-shadow:0 0 14px rgba(56,189,248,.35);" : "color:var(--text-primary);"}">
+                  <span style="font-weight:800; font-size:13px; color:inherit;">${isAct ? "● " : ""}${v.label}</span>
+                  <span style="font-size:11px; color:inherit; opacity:${isAct ? "0.92" : "0.78"};">${v.sub}</span>
+                </button>`;
+            }).join("")}
+          </div>
+        </div>
+
+        ${prof.failover_last ? `<div style="font-size:11px; color:var(--text-secondary); font-family:var(--font-mono,monospace); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Last failover: ${escapeHtml(prof.failover_last)}</div>` : ""}
+      </div>
+    </article>`;
+}
+
 function renderHomeScreen() {
   if (state.dataSource === "live" && state.liveLoading) {
     return renderLoadingSkeleton();
@@ -772,6 +852,7 @@ function renderHomeScreen() {
   const pingDisplay = r.pingMs !== null && r.pingMs !== undefined ? `${r.pingMs}` : "—";
 
   return `
+    ${renderSimVpnSwitcherCard()}
     <section class="hero-card-wrap" style="--glow-duration: ${glowSec}s" aria-label="5G Signal and Live Throughput Hero">
       <div class="hero-card">
         ${renderSignalRingSvg(c)}
@@ -1249,6 +1330,8 @@ function renderCellularScreen() {
   ];
 
   return `
+    ${renderSimVpnSwitcherCard()}
+
     <div class="grid-2">
       <!-- 1. Identity (Read-Only) with Reveal 10s Privacy Mask -->
       <article class="card">
@@ -3670,6 +3753,94 @@ function setupEvents() {
       }
     } else if (action === "rf-autopilot-refresh") {
       await refreshTabSpecificLive("cellular");
+    } else if (action === "sim-profile-set") {
+      if (!state.editMode) {
+        pushToast("Unlock Edit Mode to switch SIM profile.");
+        return;
+      }
+      const profile = actionEl.getAttribute("data-sim-profile");
+      if (!profile) return;
+      state.profileSwitchBusy = true;
+      render();
+      if (state.dataSource === "live") {
+        try {
+          const [res] = await ubusBatchCall([{
+            object: "aw1000",
+            method: "sim_profile_set",
+            args: { profile }
+          }], 15000);
+          state.profileSwitchBusy = false;
+          if (handleWriteAuthFailure(res, `sim_profile ${profile}`)) {
+            render();
+            return;
+          }
+          if (!res || res.code !== 0 || res.data?.ok === false) {
+            pushToast(`SIM profile error: ${res?.data?.error || res?.statusText || "Failed"}`, "danger");
+          } else {
+            state.simVpnProfile = {
+              ...(state.simVpnProfile || {}),
+              sim_profile: profile,
+              gtact: res.data?.gtact || state.simVpnProfile?.gtact || "",
+              vpn_enabled: res.data?.vpn !== "off",
+              vpn_node: res.data?.vpn || "off",
+              vpn_label: res.data?.vpn && res.data.vpn !== "off" ? res.data.vpn : "Direct (VPN OFF)"
+            };
+            pushToast(res.data?.msg || `Applied SIM profile: ${profile}`);
+            setTimeout(() => refreshTabSpecificLive("cellular"), 2500);
+          }
+        } catch (err) {
+          state.profileSwitchBusy = false;
+          pushToast(`SIM profile error: ${err?.message || "Router unreachable"}`, "danger");
+        }
+      } else {
+        state.profileSwitchBusy = false;
+        state.simVpnProfile = { ...(state.simVpnProfile || {}), sim_profile: profile };
+        pushToast(`Applied SIM profile: ${profile} (Mock Mode).`);
+      }
+      render();
+    } else if (action === "vpn-node-set") {
+      if (!state.editMode) {
+        pushToast("Unlock Edit Mode to switch VPN server.");
+        return;
+      }
+      const node = actionEl.getAttribute("data-vpn-node");
+      if (!node) return;
+      state.profileSwitchBusy = true;
+      render();
+      if (state.dataSource === "live") {
+        try {
+          const [res] = await ubusBatchCall([{
+            object: "aw1000",
+            method: "vpn_node_set",
+            args: { node }
+          }], 15000);
+          state.profileSwitchBusy = false;
+          if (handleWriteAuthFailure(res, `vpn_node ${node}`)) {
+            render();
+            return;
+          }
+          if (!res || res.code !== 0 || res.data?.ok === false) {
+            pushToast(`VPN switch error: ${res?.data?.error || res?.statusText || "Failed"}`, "danger");
+          } else {
+            state.simVpnProfile = {
+              ...(state.simVpnProfile || {}),
+              vpn_enabled: node !== "off",
+              vpn_node: node,
+              vpn_label: res.data?.label || node
+            };
+            pushToast(`VPN switched to: ${res.data?.label || node}`);
+            setTimeout(() => refreshTabSpecificLive("cellular"), 2500);
+          }
+        } catch (err) {
+          state.profileSwitchBusy = false;
+          pushToast(`VPN switch error: ${err?.message || "Router unreachable"}`, "danger");
+        }
+      } else {
+        state.profileSwitchBusy = false;
+        state.simVpnProfile = { ...(state.simVpnProfile || {}), vpn_enabled: node !== "off", vpn_node: node, vpn_label: node };
+        pushToast(`VPN switched to: ${node} (Mock Mode).`);
+      }
+      render();
     } else if (action === "rf-autopilot-quick") {
       if (!state.editMode) {
         pushToast("Unlock Edit Mode to switch RF mode.");
@@ -4381,9 +4552,15 @@ async function refreshTabSpecificLive(tab) {
       }
       render();
     } else if (tab === "cellular") {
-      const [res] = await ubusBatchCall([{ object: "aw1000", method: "rf_autopilot_get" }], 10000);
+      const [res, profRes] = await ubusBatchCall([
+        { object: "aw1000", method: "rf_autopilot_get" },
+        { object: "aw1000", method: "profile_get" }
+      ], 10000);
       if (res && res.code === 0 && res.data && res.data.ok) {
         state.rfAutopilot = res.data;
+      }
+      if (profRes && profRes.code === 0 && profRes.data && profRes.data.ok) {
+        state.simVpnProfile = profRes.data;
       }
       render();
     } else if (tab === "software") {
@@ -4490,6 +4667,14 @@ async function pollTick(forceExtended = false) {
 
     if (needExtended) {
       extendedLoadedOnce = true;
+      ubusBatchCall([{ object: "aw1000", method: "profile_get" }], 8000)
+        .then(([pr]) => {
+          if (pr && pr.code === 0 && pr.data && pr.data.ok) {
+            state.simVpnProfile = pr.data;
+            render();
+          }
+        })
+        .catch(() => {});
       fetchLiveExtendedSnapshot()
         .then((ext) => {
           applyLiveTelemetry(

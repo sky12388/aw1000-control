@@ -35,7 +35,8 @@
           "backup_list",
           "logs_get",
           "led_get",
-          "rf_autopilot_get"
+          "rf_autopilot_get",
+          "profile_get"
         ],
         "aw1000-svc": [
           "svc_list",
@@ -69,7 +70,9 @@
           "modem_restart",
           "backup_create",
           "led_set",
-          "rf_autopilot_set"
+          "rf_autopilot_set",
+          "sim_profile_set",
+          "vpn_node_set"
         ],
         "aw1000-svc": [
           "svc_action",
