@@ -1,0 +1,172 @@
+<%+header%>
+<style>
+.ll-wrap { max-width: 1120px; margin: 0 auto; padding: 12px 4px 40px; }
+.ll-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-bottom: 18px; }
+.ll-title { margin: 0; font-size: 1.55rem; font-weight: 700; color: #f8fafc; letter-spacing: .01em; }
+.ll-sub { margin: 4px 0 0; color: #94a3b8; font-size: .9rem; }
+.ll-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(310px, 1fr)); gap: 16px; }
+.ll-card { background: rgba(15, 23, 42, 0.88); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 14px; padding: 18px; box-shadow: 0 10px 28px rgba(0,0,0,.35); }
+.ll-card-top { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 12px; }
+.ll-card h3 { margin: 0; font-size: 1.08rem; color: #f1f5f9; }
+.ll-badge { font-size: .75rem; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: rgba(148,163,184,.18); color: #cbd5e1; white-space: nowrap; }
+.ll-badge.ok { background: rgba(16,185,129,.18); color: #34d399; border: 1px solid rgba(16,185,129,.35); }
+.ll-badge.warn { background: rgba(245,158,11,.16); color: #fbbf24; border: 1px solid rgba(245,158,11,.35); }
+.ll-badge.err { background: rgba(239,68,68,.16); color: #f87171; border: 1px solid rgba(239,68,68,.35); }
+.ll-ip { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: .88rem; color: #38bdf8; margin: 4px 0 12px; min-height: 20px; }
+.ll-label { display: block; font-size: .78rem; color: #94a3b8; margin: 8px 0 4px; }
+.ll-input { width: 100%; box-sizing: border-box; background: rgba(2,6,23,.72); color: #f8fafc; border: 1px solid rgba(148,163,184,.3); border-radius: 9px; padding: 9px 11px; font-size: .88rem; }
+.ll-input:focus { outline: none; border-color: #38bdf8; box-shadow: 0 0 0 2px rgba(56,189,248,.2); }
+.ll-checks { display: flex; flex-direction: column; gap: 6px; margin: 10px 0 12px; font-size: .84rem; color: #cbd5e1; }
+.ll-checks label { display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.ll-btns { display: flex; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+.ll-btn { border: none; border-radius: 9px; padding: 9px 14px; font-size: .86rem; font-weight: 600; cursor: pointer; transition: opacity .15s; }
+.ll-btn:hover { opacity: .9; }
+.ll-btn.pri { background: linear-gradient(135deg, #0ea5e9, #6366f1); color: #fff; }
+.ll-btn.sec { background: rgba(148,163,184,.18); color: #e2e8f0; border: 1px solid rgba(148,163,184,.28); }
+.ll-btn.dan { background: rgba(239,68,68,.2); color: #fca5a5; border: 1px solid rgba(239,68,68,.38); }
+.ll-toast { position: fixed; right: 20px; bottom: 20px; max-width: 360px; padding: 11px 16px; border-radius: 10px; background: #0f172a; color: #f8fafc; border: 1px solid #38bdf8; box-shadow: 0 12px 30px rgba(0,0,0,.45); font-size: .88rem; z-index: 9999; display: none; }
+</style>
+
+<div class="ll-wrap">
+  <div class="ll-head">
+    <div>
+      <h2 class="ll-title">Remote Lifeline Wizard</h2>
+      <p class="ll-sub">1-Tap NetBird, Tailscale &amp; SSH setup after a Hard Reset. No keys or passwords are stored in ROM.</p>
+    </div>
+    <button class="ll-btn sec" type="button" onclick="llRefresh()">Refresh Status</button>
+  </div>
+
+  <div class="ll-grid">
+    <!-- NetBird -->
+    <div class="ll-card">
+      <div class="ll-card-top">
+        <h3>NetBird</h3>
+        <span id="nb-badge" class="ll-badge">Checking…</span>
+      </div>
+      <div id="nb-ip" class="ll-ip">IP: —</div>
+      <label class="ll-label" for="nb-key">Setup Key</label>
+      <input id="nb-key" class="ll-input" type="password" placeholder="Paste NetBird setup key" autocomplete="off" />
+      <label class="ll-label" for="nb-mgmt">Management URL (optional)</label>
+      <input id="nb-mgmt" class="ll-input" type="text" value="https://api.netbird.io" autocomplete="off" />
+      <div class="ll-btns">
+        <button class="ll-btn pri" type="button" onclick="llNbConnect()">Connect</button>
+        <button class="ll-btn dan" type="button" onclick="llAction({action:'netbird_disconnect'})">Disconnect</button>
+      </div>
+    </div>
+
+    <!-- Tailscale -->
+    <div class="ll-card">
+      <div class="ll-card-top">
+        <h3>Tailscale</h3>
+        <span id="ts-badge" class="ll-badge">Checking…</span>
+      </div>
+      <div id="ts-ip" class="ll-ip">IP: —</div>
+      <label class="ll-label" for="ts-key">Auth Key</label>
+      <input id="ts-key" class="ll-input" type="password" placeholder="tskey-auth-..." autocomplete="off" />
+      <div class="ll-checks">
+        <label><input id="ts-routes" type="checkbox" /> Accept routes (--accept-routes)</label>
+        <label><input id="ts-exit" type="checkbox" /> Advertise exit node (--advertise-exit-node)</label>
+      </div>
+      <div class="ll-btns">
+        <button class="ll-btn pri" type="button" onclick="llTsConnect()">Connect</button>
+        <button class="ll-btn dan" type="button" onclick="llAction({action:'tailscale_disconnect'})">Disconnect</button>
+      </div>
+    </div>
+
+    <!-- SSH -->
+    <div class="ll-card">
+      <div class="ll-card-top">
+        <h3>SSH (Dropbear)</h3>
+        <span id="ssh-badge" class="ll-badge">Checking…</span>
+      </div>
+      <div id="ssh-info" class="ll-ip">Port: 22</div>
+      <div class="ll-btns" style="margin-bottom: 12px;">
+        <button class="ll-btn pri" type="button" onclick="llAction({action:'ssh_restart'})">Enable / Restart SSH</button>
+      </div>
+      <label class="ll-label" for="ssh-pw">Set New Root Password</label>
+      <input id="ssh-pw" class="ll-input" type="password" placeholder="Minimum 4 characters" autocomplete="new-password" />
+      <div class="ll-btns">
+        <button class="ll-btn sec" type="button" onclick="llSetPw()">Update Password</button>
+      </div>
+    </div>
+  </div>
+</div>
+<div id="ll-toast" class="ll-toast"></div>
+
+<script>
+(function(){
+  var API = '/cgi-bin/sky-lifeline';
+  function toast(msg, ok){
+    var el = document.getElementById('ll-toast');
+    el.textContent = msg;
+    el.style.borderColor = ok === false ? '#ef4444' : '#38bdf8';
+    el.style.display = 'block';
+    clearTimeout(window._llT);
+    window._llT = setTimeout(function(){ el.style.display = 'none'; }, 4200);
+  }
+  function render(d){
+    if (!d) return;
+    var nb = d.netbird || {};
+    var nbB = document.getElementById('nb-badge');
+    var nbIp = document.getElementById('nb-ip');
+    if (!nb.installed){ nbB.className='ll-badge err'; nbB.textContent='Not Installed'; nbIp.textContent='Install netbird package first'; }
+    else if (nb.connected){ nbB.className='ll-badge ok'; nbB.textContent='Connected · '+(nb.peers||0)+' peers'; nbIp.textContent='IP: '+(nb.ip||'—'); }
+    else { nbB.className='ll-badge warn'; nbB.textContent=nb.running?'Running':'Stopped'; nbIp.textContent='IP: '+(nb.ip||'Not connected'); }
+
+    var ts = d.tailscale || {};
+    var tsB = document.getElementById('ts-badge');
+    var tsIp = document.getElementById('ts-ip');
+    if (!ts.installed){ tsB.className='ll-badge err'; tsB.textContent='Not Installed'; tsIp.textContent='Install tailscale package first'; }
+    else if (ts.connected){ tsB.className='ll-badge ok'; tsB.textContent='Connected'; tsIp.textContent='IP: '+(ts.ip||'—'); }
+    else { tsB.className='ll-badge warn'; tsB.textContent=ts.backend_state||'Stopped'; tsIp.textContent='IP: '+(ts.ip||'Not connected'); }
+
+    var sh = d.ssh || {};
+    var shB = document.getElementById('ssh-badge');
+    var shI = document.getElementById('ssh-info');
+    shB.className = sh.running ? 'll-badge ok' : 'll-badge err';
+    shB.textContent = sh.running ? 'Running' : 'Stopped';
+    shI.textContent = 'Port: ' + (sh.port || '22') + (sh.firewall_ok ? ' · FW OK' : ' · Click Restart for VPN FW');
+  }
+  window.llRefresh = function(){
+    fetch(API, { credentials: 'same-origin' }).then(function(r){ return r.json(); }).then(render).catch(function(){ toast('Failed to read status', false); });
+  };
+  window.llAction = function(payload){
+    toast('Working…', true);
+    fetch(API, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    }).then(function(r){ return r.json(); }).then(function(d){
+      render(d);
+      toast(d.message || (d.ok ? 'Done' : 'Error'), d.ok);
+    }).catch(function(){ toast('Request failed', false); });
+  };
+  window.llNbConnect = function(){
+    var key = document.getElementById('nb-key').value.trim();
+    var mgmt = document.getElementById('nb-mgmt').value.trim();
+    if (!key) return toast('Paste a NetBird setup key first', false);
+    window.llAction({ action: 'netbird_connect', setup_key: key, mgmt_url: mgmt });
+    document.getElementById('nb-key').value = '';
+  };
+  window.llTsConnect = function(){
+    var key = document.getElementById('ts-key').value.trim();
+    if (!key) return toast('Paste a Tailscale auth key first', false);
+    window.llAction({
+      action: 'tailscale_connect',
+      auth_key: key,
+      accept_routes: document.getElementById('ts-routes').checked,
+      advertise_exit: document.getElementById('ts-exit').checked
+    });
+    document.getElementById('ts-key').value = '';
+  };
+  window.llSetPw = function(){
+    var pw = document.getElementById('ssh-pw').value;
+    if (!pw || pw.length < 4) return toast('Password must be at least 4 characters', false);
+    window.llAction({ action: 'ssh_passwd', password: pw });
+    document.getElementById('ssh-pw').value = '';
+  };
+  llRefresh();
+})();
+</script>
+<%+footer%>

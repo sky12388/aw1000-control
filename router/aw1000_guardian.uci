@@ -1,0 +1,7 @@
+config guardian 'main'
+	option enabled '1'
+	option interval '30'
+	option congested_rtt '250'
+	option congested_loss '15'
+	option cooldown_sec '300'
+	option max_per_hour '3'

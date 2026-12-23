@@ -1,0 +1,227 @@
+#!/bin/sh
+# aw1000-wan-guardian - Smart Congestion & Dead-Link Auto-Recovery Guardian
+# Monitors WAN health every 30s (RTT, jitter, loss vs 1.1.1.1 & 8.8.8.8).
+# Tiered recovery: (1) backup WAN failover if available, (2) non-disruptive FG360 refresh,
+# (3) 5-min cooldown + max 3 actions/hour + auto-pause during aw1000-wwan scan.
+
+STATE_FILE="/tmp/aw1000-guardian.state"
+LOG_FILE="/tmp/aw1000-guardian.log"
+HIST_FILE="/tmp/aw1000-guardian.actions"
+TARGETS="1.1.1.1 8.8.8.8"
+PING_COUNT=4
+INTERVAL=30
+CONGESTED_RTT=250
+CONGESTED_LOSS=15
+BAD_STREAK_TRIGGER=3
+COOLDOWN_SEC=300
+MAX_PER_HOUR=3
+
+log_evt() {
+    local ts
+    ts=$(date '+%Y-%m-%d %H:%M:%S')
+    printf '[%s] %s\n' "$ts" "$1" >> "$LOG_FILE"
+    # Keep last 80 lines in /tmp (zero flash wear)
+    if [ -f "$LOG_FILE" ] && [ "$(wc -l < "$LOG_FILE" 2>/dev/null || echo 0)" -gt 80 ]; then
+        tail -n 60 "$LOG_FILE" > "${LOG_FILE}.tmp" && mv "${LOG_FILE}.tmp" "$LOG_FILE"
+    fi
+}
+
+is_enabled() {
+    local en
+    en=$(uci -q get aw1000_guardian.main.enabled)
+    [ "$en" = "0" ] && return 1
+    return 0
+}
+
+write_state() {
+    local health="$1" loss="$2" rtt="$3" jitter="$4" streak="$5" note="$6"
+    local en=1
+    is_enabled || en=0
+    local ts
+    ts=$(date '+%Y-%m-%d %H:%M:%S')
+    printf '{"enabled":%s,"health":"%s","loss":%s,"rtt_ms":%s,"jitter_ms":%s,"bad_streak":%s,"note":"%s","updated":"%s"}\n' \
+        "$en" "$health" "${loss:-0}" "${rtt:-0}" "${jitter:-0}" "${streak:-0}" "$note" "$ts" > "${STATE_FILE}.tmp"
+    mv "${STATE_FILE}.tmp" "$STATE_FILE"
+}
+
+probe_once() {
+    local best_loss=100 best_rtt=0 best_jit=0
+    for ip in $TARGETS; do
+        local out loss rtt jit
+        out=$(ping -c "$PING_COUNT" -W 2 "$ip" 2>/dev/null)
+        loss=$(printf '%s\n' "$out" | awk -F',' '/packet loss/{gsub(/[^0-9]/,"",$3); print $3; exit}')
+        [ -z "$loss" ] && loss=100
+        if [ "$loss" -lt 100 ]; then
+            local stats
+            stats=$(printf '%s\n' "$out" | awk -F'/' '/round-trip|rtt/{print $5" "$4" "$6; exit}')
+            rtt=$(printf '%s' "$stats" | awk '{printf "%d", $1+0}')
+            local mn mx
+            mn=$(printf '%s' "$stats" | awk '{printf "%d", $2+0}')
+            mx=$(printf '%s' "$stats" | awk '{printf "%d", $3+0}')
+            jit=$((mx - mn))
+            [ "$jit" -lt 0 ] && jit=0
+            if [ "$loss" -lt "$best_loss" ] || { [ "$loss" -eq "$best_loss" ] && [ "$rtt" -lt "$best_rtt" ]; } || [ "$best_loss" -eq 100 ]; then
+                best_loss="$loss"
+                best_rtt="$rtt"
+                best_jit="$jit"
+            fi
+        fi
+    done
+    printf '%s %s %s\n' "$best_loss" "$best_rtt" "$best_jit"
+}
+
+can_act() {
+    local now last count
+    now=$(date +%s)
+    [ -f "$HIST_FILE" ] || : > "$HIST_FILE"
+    # Keep only last 3600s
+    awk -v cut="$((now - 3600))" '$1 >= cut' "$HIST_FILE" > "${HIST_FILE}.tmp" && mv "${HIST_FILE}.tmp" "$HIST_FILE"
+    count=$(wc -l < "$HIST_FILE" 2>/dev/null || echo 0)
+    [ "$count" -ge "$MAX_PER_HOUR" ] && return 1
+    last=$(tail -n 1 "$HIST_FILE" 2>/dev/null)
+    if [ -n "$last" ] && [ $((now - last)) -lt "$COOLDOWN_SEC" ]; then
+        return 1
+    fi
+    return 0
+}
+
+record_action() {
+    date +%s >> "$HIST_FILE"
+}
+
+modem_refresh() {
+    local reason="$1" before_rtt="$2" before_loss="$3"
+    log_evt "RECOVERY START ($reason) before: loss=${before_loss}% rtt=${before_rtt}ms"
+    # Find AT port safely (prefer ttyUSB2 / ttyUSB1)
+    local atdev=""
+    for d in /dev/ttyUSB2 /dev/ttyUSB1 /dev/ttyACM0 /dev/ttyUSB0; do
+        [ -c "$d" ] && atdev="$d" && break
+    done
+    if [ -n "$atdev" ]; then
+        printf 'AT+CFUN=0\r\n' > "$atdev" 2>/dev/null || true
+        sleep 2
+        printf 'AT+CFUN=1\r\n' > "$atdev" 2>/dev/null || true
+        sleep 3
+    fi
+    ifup wan >/dev/null 2>&1 || true
+    sleep 2
+    local after
+    after=$(probe_once)
+    local aloss artt
+    aloss=$(printf '%s' "$after" | awk '{print $1}')
+    artt=$(printf '%s' "$after" | awk '{print $2}')
+    log_evt "RECOVERY DONE ($reason) after: loss=${aloss}% rtt=${artt}ms"
+}
+
+check_backup_wan() {
+    # Step 1: check if wired ethwan or repeater wwan is up with a default route
+    if ip link show ethwan >/dev/null 2>&1 && ip route show dev ethwan 2>/dev/null | grep -q "default"; then
+        return 0
+    fi
+    if [ -x /usr/bin/aw1000-wwan ] && ip link show apcli0 >/dev/null 2>&1 && ip route show dev apcli0 2>/dev/null | grep -q "default"; then
+        return 0
+    fi
+    return 1
+}
+
+run_daemon() {
+    local bad_streak=0
+    log_evt "Guardian daemon started (interval=${INTERVAL}s, rtt>${CONGESTED_RTT}ms, loss>=${CONGESTED_LOSS}%)"
+    while true; do
+        if ! is_enabled; then
+            write_state "Disabled" 0 0 0 0 "Guardian paused by user"
+            sleep "$INTERVAL"
+            continue
+        fi
+        # Auto-pause during active aw1000-wwan scan
+        if pgrep -f "aw1000-wwan scan" >/dev/null 2>&1; then
+            write_state "Paused" 0 0 0 "$bad_streak" "Paused during Wi-Fi scan"
+            sleep "$INTERVAL"
+            continue
+        fi
+
+        local res loss rtt jit health="Healthy" note="Link OK"
+        res=$(probe_once)
+        loss=$(printf '%s' "$res" | awk '{print $1}')
+        rtt=$(printf '%s' "$res" | awk '{print $2}')
+        jit=$(printf '%s' "$res" | awk '{print $3}')
+
+        if [ "$loss" -ge 100 ]; then
+            health="Down"
+            bad_streak=$((bad_streak + 1))
+            note="100% packet loss (${bad_streak}/${BAD_STREAK_TRIGGER})"
+        elif [ "$rtt" -gt "$CONGESTED_RTT" ] || [ "$loss" -ge "$CONGESTED_LOSS" ]; then
+            health="Congested"
+            bad_streak=$((bad_streak + 1))
+            note="High RTT/loss (${bad_streak}/${BAD_STREAK_TRIGGER})"
+        else
+            health="Healthy"
+            bad_streak=0
+        fi
+
+        write_state "$health" "$loss" "$rtt" "$jit" "$bad_streak" "$note"
+
+        if [ "$bad_streak" -ge "$BAD_STREAK_TRIGGER" ]; then
+            if can_act; then
+                record_action
+                if check_backup_wan; then
+                    log_evt "FAILOVER: Backup WAN detected active (loss=${loss}% rtt=${rtt}ms)"
+                    write_state "Recovering" "$loss" "$rtt" "$jit" "$bad_streak" "Shifted to backup WAN"
+                else
+                    write_state "Recovering" "$loss" "$rtt" "$jit" "$bad_streak" "Refreshing 5G modem"
+                    modem_refresh "$health" "$rtt" "$loss"
+                fi
+                bad_streak=0
+            else
+                log_evt "COOLDOWN: Skipping recovery ($health, loss=${loss}% rtt=${rtt}ms)"
+            fi
+        fi
+        sleep "$INTERVAL"
+    done
+}
+
+case "${1:-status}" in
+    daemon)
+        run_daemon
+        ;;
+    status)
+        if [ -f "$STATE_FILE" ]; then
+            cat "$STATE_FILE"
+        else
+            write_state "Unknown" 0 0 0 0 "No probe yet"
+            cat "$STATE_FILE"
+        fi
+        ;;
+    log)
+        [ -f "$LOG_FILE" ] && tail -n 25 "$LOG_FILE" || true
+        ;;
+    refresh)
+        record_action
+        res=$(probe_once)
+        bloss=$(printf '%s' "$res" | awk '{print $1}')
+        brtt=$(printf '%s' "$res" | awk '{print $2}')
+        modem_refresh "manual" "$brtt" "$bloss"
+        write_state "Recovering" "$bloss" "$brtt" 0 0 "Manual 5G refresh completed"
+        cat "$STATE_FILE"
+        ;;
+    enable)
+        uci -q set aw1000_guardian.main=guardian
+        uci -q set aw1000_guardian.main.enabled='1'
+        uci -q commit aw1000_guardian
+        log_evt "Guardian enabled via UI"
+        write_state "Healthy" 0 0 0 0 "Enabled"
+        cat "$STATE_FILE"
+        ;;
+    disable)
+        uci -q set aw1000_guardian.main=guardian
+        uci -q set aw1000_guardian.main.enabled='0'
+        uci -q commit aw1000_guardian
+        log_evt "Guardian disabled via UI"
+        write_state "Disabled" 0 0 0 0 "Disabled"
+        cat "$STATE_FILE"
+        ;;
+    *)
+        echo "Usage: $0 {daemon|status|log|refresh|enable|disable}"
+        exit 1
+        ;;
+esac

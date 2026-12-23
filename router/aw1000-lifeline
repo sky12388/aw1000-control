@@ -1,0 +1,174 @@
+#!/bin/sh
+# aw1000-lifeline - 1-Tap Remote Lifeline Helper (NetBird + Tailscale + SSH)
+# Never embeds personal keys or passwords. All secrets come from authenticated callers.
+
+json_escape() {
+    printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/	/\\t/g' | tr -d '\r\n'
+}
+
+nb_status_json() {
+    local installed=0 running=0 enabled=0 connected=0 ip="" peers=0 mgmt="https://api.netbird.io"
+    if [ -x /usr/sbin/netbird ] || [ -x /usr/bin/netbird ]; then
+        installed=1
+        pidof netbird >/dev/null 2>&1 && running=1
+        ls /etc/rc.d/S*netbird >/dev/null 2>&1 && enabled=1
+        if [ "$running" = "1" ]; then
+            local out
+            out=$(netbird status 2>/dev/null || true)
+            printf '%s\n' "$out" | grep -qi "Management: Connected" && connected=1
+            ip=$(printf '%s\n' "$out" | awk '/NetBird IP:/{print $3; exit}' | cut -d/ -f1)
+            peers=$(printf '%s\n' "$out" | awk '/Peers count:/{print $3; exit}' | cut -d/ -f1)
+            [ -z "$peers" ] && peers=0
+            local m
+            m=$(printf '%s\n' "$out" | awk '/Management:/{for(i=1;i<=NF;i++) if($i ~ /^https?:/) {print $i; exit}}')
+            [ -n "$m" ] && mgmt="$m"
+        fi
+    fi
+    printf '{"installed":%s,"running":%s,"enabled":%s,"connected":%s,"ip":"%s","peers":%s,"mgmt_url":"%s"}' \
+        "$installed" "$running" "$enabled" "$connected" "$(json_escape "$ip")" "$peers" "$(json_escape "$mgmt")"
+}
+
+ts_status_json() {
+    local installed=0 running=0 enabled=0 connected=0 ip="" state="Stopped"
+    if [ -x /usr/sbin/tailscale ] || [ -x /usr/bin/tailscale ]; then
+        installed=1
+        pidof tailscaled >/dev/null 2>&1 && running=1
+        ls /etc/rc.d/S*tailscale >/dev/null 2>&1 && enabled=1
+        if [ "$running" = "1" ]; then
+            ip=$(tailscale ip -4 2>/dev/null | head -n 1 | tr -d '\r\n')
+            if [ -n "$ip" ]; then
+                connected=1
+                state="Connected"
+            else
+                state=$(tailscale status --peers=false 2>/dev/null | head -n 1 | tr -d '\r\n')
+                [ -z "$state" ] && state="NeedsLogin"
+            fi
+        fi
+    fi
+    printf '{"installed":%s,"running":%s,"enabled":%s,"connected":%s,"ip":"%s","backend_state":"%s"}' \
+        "$installed" "$running" "$enabled" "$connected" "$(json_escape "$ip")" "$(json_escape "$state")"
+}
+
+ssh_status_json() {
+    local running=0 enabled=0 port="22" fw_ok=0
+    pidof dropbear >/dev/null 2>&1 && running=1
+    ls /etc/rc.d/S*dropbear >/dev/null 2>&1 && enabled=1
+    local p
+    p=$(uci -q get dropbear.@dropbear[0].Port)
+    [ -n "$p" ] && port="$p"
+    if iptables -C INPUT -p tcp --dport "$port" -j ACCEPT >/dev/null 2>&1 || \
+       uci -q show firewall | grep -q "dest_port='$port'"; then
+        fw_ok=1
+    fi
+    printf '{"running":%s,"enabled":%s,"port":"%s","firewall_ok":%s}' \
+        "$running" "$enabled" "$(json_escape "$port")" "$fw_ok"
+}
+
+emit_status() {
+    local ok="${1:-true}" msg="${2:-}"
+    printf '{"ok":%s,"message":"%s","netbird":%s,"tailscale":%s,"ssh":%s}\n' \
+        "$ok" "$(json_escape "$msg")" "$(nb_status_json)" "$(ts_status_json)" "$(ssh_status_json)"
+}
+
+ensure_ssh_fw() {
+    local port
+    port=$(uci -q get dropbear.@dropbear[0].Port)
+    [ -z "$port" ] && port="22"
+    iptables -C INPUT -i wt0 -p tcp --dport "$port" -j ACCEPT >/dev/null 2>&1 || \
+        iptables -I INPUT -i wt0 -p tcp --dport "$port" -j ACCEPT >/dev/null 2>&1 || true
+    iptables -C INPUT -i tailscale0 -p tcp --dport "$port" -j ACCEPT >/dev/null 2>&1 || \
+        iptables -I INPUT -i tailscale0 -p tcp --dport "$port" -j ACCEPT >/dev/null 2>&1 || true
+}
+
+cmd="${1:-status}"
+case "$cmd" in
+    status)
+        emit_status "true" "ok"
+        ;;
+    netbird-connect)
+        key="$2"
+        mgmt="${3:-https://api.netbird.io}"
+        if [ -z "$key" ]; then
+            emit_status "false" "NetBird setup key is required"
+            exit 1
+        fi
+        if [ ! -x /usr/sbin/netbird ] && [ ! -x /usr/bin/netbird ]; then
+            emit_status "false" "NetBird binary is not installed on this image"
+            exit 1
+        fi
+        [ -x /etc/init.d/netbird ] && /etc/init.d/netbird enable >/dev/null 2>&1
+        [ -x /etc/init.d/netbird ] && /etc/init.d/netbird start >/dev/null 2>&1
+        sleep 1
+        out=$(netbird up --setup-key "$key" --management-url "$mgmt" --disable-dns --disable-client-routes 2>&1)
+        rc=$?
+        ensure_ssh_fw
+        if [ "$rc" -eq 0 ]; then
+            emit_status "true" "NetBird connected"
+        else
+            emit_status "false" "NetBird failed: $out"
+        fi
+        ;;
+    netbird-disconnect)
+        if [ -x /usr/sbin/netbird ] || [ -x /usr/bin/netbird ]; then
+            netbird down >/dev/null 2>&1 || true
+        fi
+        emit_status "true" "NetBird disconnected"
+        ;;
+    tailscale-connect)
+        key="$2"
+        accept_routes="${3:-0}"
+        adv_exit="${4:-0}"
+        if [ -z "$key" ]; then
+            emit_status "false" "Tailscale auth key is required"
+            exit 1
+        fi
+        if [ ! -x /usr/sbin/tailscale ] && [ ! -x /usr/bin/tailscale ]; then
+            emit_status "false" "Tailscale binary is not installed on this image"
+            exit 1
+        fi
+        [ -x /etc/init.d/tailscale ] && /etc/init.d/tailscale enable >/dev/null 2>&1
+        [ -x /etc/init.d/tailscale ] && /etc/init.d/tailscale start >/dev/null 2>&1
+        sleep 1
+        flags=""
+        [ "$accept_routes" = "1" ] && flags="$flags --accept-routes"
+        [ "$adv_exit" = "1" ] && flags="$flags --advertise-exit-node"
+        # shellcheck disable=SC2086
+        out=$(tailscale up --authkey="$key" $flags 2>&1)
+        rc=$?
+        ensure_ssh_fw
+        if [ "$rc" -eq 0 ]; then
+            emit_status "true" "Tailscale connected"
+        else
+            emit_status "false" "Tailscale failed: $out"
+        fi
+        ;;
+    tailscale-disconnect)
+        if [ -x /usr/sbin/tailscale ] || [ -x /usr/bin/tailscale ]; then
+            tailscale down >/dev/null 2>&1 || true
+        fi
+        emit_status "true" "Tailscale disconnected"
+        ;;
+    ssh-restart)
+        /etc/init.d/dropbear enable >/dev/null 2>&1 || true
+        /etc/init.d/dropbear restart >/dev/null 2>&1 || true
+        ensure_ssh_fw
+        emit_status "true" "Dropbear SSH restarted and firewall verified"
+        ;;
+    ssh-passwd)
+        new_pass="$2"
+        if [ -z "$new_pass" ] || [ "${#new_pass}" -lt 4 ]; then
+            emit_status "false" "Password must be at least 4 characters"
+            exit 1
+        fi
+        if printf '%s\n%s\n' "$new_pass" "$new_pass" | passwd root >/dev/null 2>&1; then
+            emit_status "true" "Root password updated"
+        else
+            emit_status "false" "Failed to update root password"
+            exit 1
+        fi
+        ;;
+    *)
+        emit_status "false" "Unknown command: $cmd"
+        exit 1
+        ;;
+esac

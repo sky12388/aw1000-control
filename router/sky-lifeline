@@ -1,0 +1,143 @@
+#!/usr/bin/lua
+-- sky-lifeline: Authenticated CGI bridge for /usr/bin/aw1000-lifeline
+local jsonc = require("luci.jsonc")
+local ubus_mod = require("ubus")
+
+local function send_json(code, tbl)
+    if code and code ~= 200 then
+        print("Status: " .. tostring(code))
+    end
+    print("Content-Type: application/json")
+    print("Cache-Control: no-store")
+    print("")
+    print(jsonc.stringify(tbl or { ok = false }))
+end
+
+local function shell_quote(s)
+    s = tostring(s or "")
+    return "'" .. s:gsub("'", "'\\''") .. "'"
+end
+
+local function run_helper(args)
+    local cmd = "/usr/bin/aw1000-lifeline"
+    for _, a in ipairs(args) do
+        cmd = cmd .. " " .. shell_quote(a)
+    end
+    cmd = cmd .. " 2>/dev/null"
+    local p = io.popen(cmd, "r")
+    if not p then
+        return { ok = false, message = "Failed to execute helper" }
+    end
+    local out = p:read("*a") or ""
+    p:close()
+    local parsed = jsonc.parse(out)
+    if type(parsed) == "table" then
+        return parsed
+    end
+    return { ok = false, message = "Invalid helper response", raw = out }
+end
+
+local function get_session_id(body)
+    -- 1. Check Authorization: Bearer <sid>
+    local auth = os.getenv("HTTP_AUTHORIZATION") or ""
+    local bearer = auth:match("[Bb]earer%s+([%w]+)")
+    if bearer and #bearer >= 8 then return bearer end
+    -- 2. Check sysauth cookie (LuCI / SkyOS)
+    local cookie = os.getenv("HTTP_COOKIE") or ""
+    local sid = cookie:match("sysauth=([%w]+)") or cookie:match("sysauth_https=([%w]+)") or cookie:match("sysauth_http=([%w]+)")
+    if sid and #sid >= 8 then return sid end
+    -- 3. Check JSON body ubus_session / sid
+    if type(body) == "table" then
+        local bsid = body.ubus_session or body.sid
+        if type(bsid) == "string" and bsid:match("^[%w]+$") and #bsid >= 8 then
+            return bsid
+        end
+    end
+    return nil
+end
+
+local function is_authenticated(sid)
+    if not sid then return false end
+    local conn = ubus_mod.connect()
+    if not conn then return false end
+    local res = conn:call("session", "get", { ubus_rpc_session = sid })
+    conn:close()
+    return type(res) == "table" and type(res.values) == "table"
+end
+
+local function run_guardian(subcmd)
+    local p = io.popen("/usr/bin/aw1000-wan-guardian " .. shell_quote(subcmd or "status") .. " 2>/dev/null", "r")
+    if not p then return nil end
+    local out = p:read("*a") or ""
+    p:close()
+    local parsed = jsonc.parse(out)
+    if type(parsed) == "table" then return parsed end
+    return out
+end
+
+local function attach_guardian(tbl)
+    if type(tbl) ~= "table" then tbl = { ok = false } end
+    local gs = run_guardian("status")
+    local gl = run_guardian("log")
+    if type(gs) == "table" then tbl.guardian = gs end
+    if type(gl) == "string" then tbl.guardian_log = gl end
+    return tbl
+end
+
+local method = (os.getenv("REQUEST_METHOD") or "GET"):upper()
+if method == "GET" then
+    send_json(200, attach_guardian(run_helper({ "status" })))
+    return
+end
+
+local clen = tonumber(os.getenv("CONTENT_LENGTH") or "0") or 0
+local raw = ""
+if clen > 0 and clen < 32768 then
+    raw = io.read(clen) or ""
+end
+local body = jsonc.parse(raw)
+if type(body) ~= "table" then
+    body = {}
+end
+
+local action = tostring(body.action or "status")
+if action == "status" then
+    send_json(200, attach_guardian(run_helper({ "status" })))
+    return
+end
+
+local sid = get_session_id(body)
+if not is_authenticated(sid) then
+    send_json(401, { ok = false, message = "Authentication required (SkyOS/ubus session missing or expired)" })
+    return
+end
+
+if action == "netbird_connect" then
+    local key = tostring(body.setup_key or "")
+    local mgmt = tostring(body.mgmt_url or "https://api.netbird.io")
+    if #mgmt == 0 then mgmt = "https://api.netbird.io" end
+    send_json(200, run_helper({ "netbird-connect", key, mgmt }))
+elseif action == "netbird_disconnect" then
+    send_json(200, run_helper({ "netbird-disconnect" }))
+elseif action == "tailscale_connect" then
+    local key = tostring(body.auth_key or "")
+    local ar = body.accept_routes and "1" or "0"
+    local ae = body.advertise_exit and "1" or "0"
+    send_json(200, run_helper({ "tailscale-connect", key, ar, ae }))
+elseif action == "tailscale_disconnect" then
+    send_json(200, run_helper({ "tailscale-disconnect" }))
+elseif action == "ssh_restart" then
+    send_json(200, run_helper({ "ssh-restart" }))
+elseif action == "ssh_passwd" then
+    local pw = tostring(body.password or "")
+    send_json(200, run_helper({ "ssh-passwd", pw }))
+elseif action == "guardian_toggle" then
+    local sub = body.enabled and "enable" or "disable"
+    local gs = run_guardian(sub)
+    send_json(200, attach_guardian({ ok = true, message = body.enabled and "WAN Guardian enabled" or "WAN Guardian paused", guardian = gs }))
+elseif action == "guardian_refresh" then
+    local gs = run_guardian("refresh")
+    send_json(200, attach_guardian({ ok = true, message = "Manual 5G refresh completed", guardian = gs }))
+else
+    send_json(400, { ok = false, message = "Unknown action: " .. action })
+end
