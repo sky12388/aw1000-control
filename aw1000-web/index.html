@@ -410,6 +410,65 @@
       </div>
     </section>
 
+    <section class="section" id="v1017-benchmark">
+      <div class="section-head">
+        <h2>AW1000_5G_ULTRA v1.0.17 — Before vs. After Benchmark</h2>
+        <p>Slimmed, hard-reset-proof dual-slot A/B SquashFS build with Tri-Mode WAN Failover, SkyOS Dark RGB UI, PWA Dark Mode sync, and 10-bar multi-color signal meters.</p>
+      </div>
+      <div class="card" style="overflow-x:auto;margin-bottom:1rem">
+        <table style="width:100%;border-collapse:collapse;font-size:.92rem">
+          <thead>
+            <tr style="text-align:left;border-bottom:1px solid rgba(148,163,184,.25)">
+              <th style="padding:.6rem .75rem">Metric</th>
+              <th style="padding:.6rem .75rem">Before (Pre-Cleanup)</th>
+              <th style="padding:.6rem .75rem">After (SkyOS v1.0.17)</th>
+              <th style="padding:.6rem .75rem">Change</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr style="border-bottom:1px solid rgba(148,163,184,.12)">
+              <td style="padding:.55rem .75rem"><strong>SquashFS <code>/rom</code> (Compressed)</strong></td>
+              <td style="padding:.55rem .75rem">106.26 MiB</td>
+              <td style="padding:.55rem .75rem"><strong>64.62 MiB</strong></td>
+              <td style="padding:.55rem .75rem;color:#34d399"><strong>-41.64 MiB (-39%)</strong></td>
+            </tr>
+            <tr style="border-bottom:1px solid rgba(148,163,184,.12)">
+              <td style="padding:.55rem .75rem"><strong>SquashFS <code>/rom</code> (Uncompressed)</strong></td>
+              <td style="padding:.55rem .75rem">308.84 MiB</td>
+              <td style="padding:.55rem .75rem"><strong>151.48 MiB</strong></td>
+              <td style="padding:.55rem .75rem;color:#34d399"><strong>-157.36 MiB (-51%)</strong></td>
+            </tr>
+            <tr style="border-bottom:1px solid rgba(148,163,184,.12)">
+              <td style="padding:.55rem .75rem"><strong><code>/overlay</code> Free Writable Space</strong></td>
+              <td style="padding:.55rem .75rem">99.8 MB</td>
+              <td style="padding:.55rem .75rem"><strong>166.2 MB</strong></td>
+              <td style="padding:.55rem .75rem;color:#34d399"><strong>+66.4 MB (+67%)</strong></td>
+            </tr>
+            <tr style="border-bottom:1px solid rgba(148,163,184,.12)">
+              <td style="padding:.55rem .75rem"><strong>Live RAM Available</strong></td>
+              <td style="padding:.55rem .75rem">&mdash;</td>
+              <td style="padding:.55rem .75rem"><strong>~1094.7 MB free</strong> / 1678.8 MB (0 MB swap)</td>
+              <td style="padding:.55rem .75rem;color:#34d399"><strong>~65% free</strong></td>
+            </tr>
+            <tr>
+              <td style="padding:.55rem .75rem"><strong>SquashFS Integrity</strong></td>
+              <td style="padding:.55rem .75rem">393 device nodes, 13 .bak files</td>
+              <td style="padding:.55rem .75rem"><strong>397 device nodes, 0 .bak files</strong></td>
+              <td style="padding:.55rem .75rem">Default reset login: <code>root</code> / <code>password</code></td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="card" style="font-size:.9rem;line-height:1.6">
+        <p style="margin:0 0 .45rem"><strong>v1.0.17 Highlights:</strong></p>
+        <ul style="margin:0 0 .65rem;padding-left:1.2rem">
+          <li><strong>Tri-Mode WAN Failover:</strong> 5G SIM (<code>ccmni</code>) &harr; Wi-Fi Repeater (<code>aw1000-wwan</code>, <code>apcli0</code>/<code>apclii0</code> + recon scanner) &harr; Automatic Wired Ethernet WAN (<code>aw1000-ethwan</code> smart DHCP auto-sense).</li>
+          <li><strong>SkyOS Dark RGB UI &amp; PWA Dark Mode Sync:</strong> Unified <code>rgb-theme</code> Dark Mode default, collapsible sidebar, <code>SKYOS_LUCI_SANITIZER</code>, live <code>/cgi-bin/sky-telemetry</code>, and 10-bar multi-color signal meter across Overview, <code>3ginfo-lite</code>, and PWA.</li>
+        </ul>
+        <p style="margin:0;word-break:break-all"><strong>Master SquashFS SHA256:</strong> <code>4f26aaae5dcab727cd689a3e73f121603a6ca8d9e654f06620c7578bc5155d48</code></p>
+      </div>
+    </section>
+
   </main>
 
   <footer class="footer">
