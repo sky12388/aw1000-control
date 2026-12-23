@@ -1,0 +1,511 @@
+#!/bin/sh
+# ==============================================================================
+# /usr/bin/aw1000-wwan — Wi-Fi Repeater (WWAN Client) Controller for Telstra AW1000
+# Driver: proprietary MediaTek mt_wifi (iwpriv + /etc/wireless/mediatek/mt7915.{1,2}.dat)
+# Interfaces: ra0/apcli0 (2.4 GHz), rai0/apclii0 (5 GHz)
+# ==============================================================================
+
+CONF_FILE="/etc/aw1000-wwan.conf"
+ACTIVE_FLAG="/tmp/aw1000-wwan.active"
+DAT_2G="/etc/wireless/mediatek/mt7915.1.dat"
+DAT_5G="/etc/wireless/mediatek/mt7915.2.dat"
+
+json_esc() {
+	printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/\t/\\t/g; s/\r//g' | tr '\n' ' '
+}
+
+band_to_ifaces() {
+	case "$1" in
+		5g|5|rai0|apclii0)
+			AP_IF="rai0"; STA_IF="apclii0"; DAT_FILE="$DAT_5G"; BAND="5g" ;;
+		*)
+			AP_IF="ra0"; STA_IF="apcli0"; DAT_FILE="$DAT_2G"; BAND="2.4g" ;;
+	esac
+}
+
+load_conf() {
+	SAVED_BAND="2.4g"
+	SAVED_SSID=""
+	SAVED_PASS=""
+	SAVED_BSSID=""
+	SAVED_AUTH="WPA2PSK"
+	SAVED_ENC="AES"
+	if [ -f "$CONF_FILE" ]; then
+		# shellcheck disable=SC1090
+		. "$CONF_FILE"
+		SAVED_BAND="${WWAN_BAND:-2.4g}"
+		SAVED_SSID="${WWAN_SSID:-}"
+		SAVED_PASS="${WWAN_PASS:-}"
+		SAVED_BSSID="${WWAN_BSSID:-}"
+		SAVED_AUTH="${WWAN_AUTH:-WPA2PSK}"
+		SAVED_ENC="${WWAN_ENC:-AES}"
+	fi
+}
+
+cmd_scan() {
+	band="${1:-2.4g}"
+	band_to_ifaces "$band"
+	cur_ch="$(iwconfig "$AP_IF" 2>/dev/null | sed -n 's/.*Channel=\([0-9]\+\).*/\1/p' | head -n1)"
+	[ -z "$cur_ch" ] && cur_ch="0"
+
+	iwpriv "$AP_IF" set SiteSurvey=1 >/dev/null 2>&1 || true
+	sleep 3
+	raw="$(iwpriv "$AP_IF" get_site_survey 2>/dev/null)"
+
+	if [ -z "$raw" ]; then
+		printf '{"ok":true,"band":"%s","ap_iface":"%s","ap_channel":%s,"networks":[]}\n' "$BAND" "$AP_IF" "$cur_ch"
+		return 0
+	fi
+
+	# Parse header-indexed columns from mt_wifi get_site_survey, deduplicate by SSID,
+	# enrich (provider, ap_type, encryption label, WPS), and sort descending by signal %.
+	parsed="$(printf '%s\n' "$raw" | awk -v band="$BAND" '
+		function trim(s) {
+			gsub(/^[ \t]+|[ \t]+$/, "", s)
+			return s
+		}
+		function clean_sec(rawsec) {
+			u = toupper(rawsec)
+			if (u ~ /OPEN/ || u == "" || u == "NONE") return "OPEN"
+			if (u ~ /WEP/) return "WEP"
+			if (u ~ /WPA2PSK.*WPA3|WPA3.*WPA2/) return "WPA2/WPA3 Mixed"
+			if (u ~ /WPA3/) return "WPA3-SAE"
+			if (u ~ /WPA2/) return "WPA2-PSK"
+			if (u ~ /WPAPSK/) return "WPA-PSK"
+			return rawsec
+		}
+		function clean_cipher(rawsec) {
+			u = toupper(rawsec)
+			if (u ~ /TKIPAES/) return "TKIP+CCMP"
+			if (u ~ /AES|CCMP/) return "AES/CCMP"
+			if (u ~ /TKIP/) return "TKIP"
+			if (u ~ /WEP/) return "WEP"
+			return "NONE"
+		}
+		function detect_pmf(rawsec) {
+			u = toupper(rawsec)
+			if (u ~ /WPA3/ && u !~ /WPA2/) return "Required"
+			if (u ~ /WPA2PSK.*WPA3|WPA3.*WPA2/) return "Optional"
+			return "Off"
+		}
+		function detect_oui(bssid) {
+			oui = toupper(substr(bssid, 1, 8))
+			c2 = toupper(substr(bssid, 2, 1))
+			if (c2 == "2" || c2 == "6" || c2 == "A" || c2 == "E") return "Randomized/Mobile"
+			if (oui ~ /^(D8:47:32|34:E8:94|3C:33:32|D4:6E:0E|AC:84:C6)/) return "TP-Link"
+			if (oui ~ /^(00:1E:58|14:D6:4D|28:10:7B)/) return "D-Link"
+			if (oui ~ /^(04:5E:A4|40:4A:03|50:46:5D|24:C0:13|68:2A:DD)/) return "Huawei/ISP"
+			if (oui ~ /^(08:93:56|D4:D6:DF)/) return "ZTE/Nokia"
+			if (oui ~ /^(0C:0E:76|F8:DE:73)/) return "FiberHome"
+			if (oui ~ /^(00:68:EB|4A:45:E6)/) return "HP"
+			if (oui ~ /^(D8:07:B6)/) return "TP-Link/Router"
+			return "Unknown"
+		}
+		function detect_provider(ssid, bssid) {
+			ls = tolower(ssid)
+			oui = toupper(substr(bssid, 1, 8))
+			if (ls ~ /unifi|tmhome|tmnet/) return "Unifi"
+			if (ls ~ /maxis|fibre/) return "Maxis"
+			if (ls ~ /time/) return "TIME"
+			if (ls ~ /celcom/) return "Celcom"
+			if (ls ~ /digi/) return "Digi"
+			if (ls ~ /yes[ _-]?5g|yesnet|yes[0-9]/) return "Yes 5G"
+			if (ls ~ /umobile|u mobile/) return "U Mobile"
+			if (ls ~ /huawei|hg8245|hg8145/) return "Huawei"
+			if (ls ~ /zte|f670|f660/) return "ZTE"
+			if (ls ~ /nokia|alcatel/) return "Nokia"
+			if (ls ~ /fiberhome/) return "FiberHome"
+			if (oui ~ /^(04:5E:A4|40:4A:03|50:46:5D|00:1E:58)/) return "Unifi"
+			if (oui ~ /^(08:93:56|D4:6E:0E|AC:84:C6)/) return "Maxis"
+			return "Unknown"
+		}
+		function detect_type(ssid, bssid) {
+			ls = tolower(ssid)
+			if (ls ~ /^direct-|hp-|canon|epson|brother|esp_|tuya|mi_|yeelink/) return "Printer / IoT"
+			if (ls ~ /iphone|galaxy|redmi|xiaomi|infinix|vivo|oppo|realme|poco|pixel|hotspot|android|honor/) return "Cellular / Hotspot"
+			c2 = toupper(substr(bssid, 2, 1))
+			if (c2 == "2" || c2 == "6" || c2 == "A" || c2 == "E") return "Cellular / Hotspot"
+			return "Fiber / Router"
+		}
+		/^No[ \t]+Ch[ \t]+/ {
+			hdr = $0
+			c_ch = index(hdr, "Ch")
+			c_ssid = index(hdr, "SSID")
+			c_bssid = index(hdr, "BSSID")
+			c_sec = index(hdr, "Security")
+			c_sig = index(hdr, "Siganl")
+			if (c_sig == 0) c_sig = index(hdr, "Signal")
+			c_wm = index(hdr, "W-Mode")
+			c_ext = index(hdr, "ExtCH")
+			c_wps = index(hdr, "WPS")
+			have_hdr = 1
+			next
+		}
+		!have_hdr { next }
+		$1 !~ /^[0-9]+$/ { next }
+		{
+			line = $0
+			ch = trim(substr(line, c_ch, c_ssid - c_ch))
+			if (ch !~ /^[0-9]+$/) next
+			ch_n = ch + 0
+			if (band == "2.4g" && (ch_n < 1 || ch_n > 14)) next
+			if (band == "5g" && (ch_n < 36 || ch_n > 165)) next
+
+			ssid = trim(substr(line, c_ssid, c_bssid - c_ssid))
+			hidden = "false"
+			if (ssid == "") { ssid = "<HIDDEN>"; hidden = "true" }
+			bssid = toupper(trim(substr(line, c_bssid, c_sec - c_bssid)))
+			if (bssid !~ /^([0-9A-F]{2}:){5}[0-9A-F]{2}$/) next
+			raw_sec = trim(substr(line, c_sec, c_sig - c_sec))
+			sig_raw = trim(substr(line, c_sig, 9))
+			gsub(/[^0-9].*/, "", sig_raw)
+			if (sig_raw == "") sig_raw = "0"
+			sig_n = sig_raw + 0
+			if (sig_n > 100) sig_n = 100
+			rssi = int(-95 + (sig_n * 0.55) + 0.5)
+
+			ext = (c_ext > 0) ? toupper(trim(substr(line, c_ext, 7))) : "NONE"
+			bw = (band == "5g") ? "80 MHz" : ((ext == "ABOVE" || ext == "BELOW") ? "40 MHz" : "20 MHz")
+
+			wps = "NO"
+			if (c_wps > 0 && length(line) >= c_wps) {
+				wps_raw = toupper(trim(substr(line, c_wps, 6)))
+				if (wps_raw ~ /^YES/) wps = "YES"
+			}
+
+			sec = clean_sec(raw_sec)
+			cip = clean_cipher(raw_sec)
+			pmf = detect_pmf(raw_sec)
+			oui = detect_oui(bssid)
+			prov = detect_provider(ssid, bssid)
+			atype = detect_type(ssid, bssid)
+			trans = (sec == "WPA2/WPA3 Mixed") ? "true" : "false"
+
+			gsub(/\|/, "/", ssid)
+			key = (hidden == "true") ? bssid : ssid
+			if (!(key in seen_sig) || sig_n > seen_sig[key]) {
+				seen_sig[key] = sig_n
+				seen_row[key] = sprintf("%d|%s|%s|%d|%s|%s|%s|%s|%s|%s|%s|%s|%s|%d|%s", \
+					sig_n, ssid, bssid, ch_n, raw_sec, sec, wps, prov, atype, cip, pmf, oui, bw, rssi, trans)
+			}
+		}
+		END {
+			for (k in seen_row) print seen_row[k]
+		}
+	' | sort -nr)"
+
+	printf '{"ok":true,"band":"%s","ap_iface":"%s","ap_channel":%s,"networks":[' "$BAND" "$AP_IF" "$cur_ch"
+	first=1
+	if [ -n "$parsed" ]; then
+		IFS='
+'
+		for row in $parsed; do
+			sig="$(printf '%s' "$row" | cut -d'|' -f1)"
+			ssid="$(printf '%s' "$row" | cut -d'|' -f2)"
+			bssid="$(printf '%s' "$row" | cut -d'|' -f3)"
+			ch="$(printf '%s' "$row" | cut -d'|' -f4)"
+			raw_sec="$(printf '%s' "$row" | cut -d'|' -f5)"
+			sec="$(printf '%s' "$row" | cut -d'|' -f6)"
+			wps="$(printf '%s' "$row" | cut -d'|' -f7)"
+			prov="$(printf '%s' "$row" | cut -d'|' -f8)"
+			atype="$(printf '%s' "$row" | cut -d'|' -f9)"
+			cip="$(printf '%s' "$row" | cut -d'|' -f10)"
+			pmf="$(printf '%s' "$row" | cut -d'|' -f11)"
+			oui="$(printf '%s' "$row" | cut -d'|' -f12)"
+			bw="$(printf '%s' "$row" | cut -d'|' -f13)"
+			rssi="$(printf '%s' "$row" | cut -d'|' -f14)"
+			trans="$(printf '%s' "$row" | cut -d'|' -f15)"
+			mismatch="false"
+			if [ "$BAND" = "2.4g" ] && [ "$cur_ch" -gt 0 ] 2>/dev/null && [ "$ch" != "$cur_ch" ]; then
+				mismatch="true"
+			fi
+			band_lbl="2.4G"; [ "$BAND" = "5g" ] && band_lbl="5G"
+			[ "$first" -eq 0 ] && printf ','
+			first=0
+			printf '{"ssid":"%s","bssid":"%s","oui_vendor":"%s","channel":%s,"band":"%s","bandwidth":"%s","security":"%s","security_label":"%s","encryption":"%s","cipher":"%s","transition":%s,"pmf":"%s","signal_pct":%s,"rssi_dbm":%s,"wps":"%s","provider":"%s","ap_type":"%s","channel_mismatch":%s}' \
+				"$(json_esc "$ssid")" "$(json_esc "$bssid")" "$(json_esc "$oui")" "$ch" "$band_lbl" "$(json_esc "$bw")" \
+				"$(json_esc "$raw_sec")" "$(json_esc "$sec ($cip)")" "$(json_esc "$sec")" "$(json_esc "$cip")" "$trans" "$(json_esc "$pmf")" \
+				"$sig" "$rssi" "$wps" "$(json_esc "$prov")" "$(json_esc "$atype")" "$mismatch"
+		done
+		unset IFS
+	fi
+	printf ']}\n'
+}
+
+parse_auth_enc() {
+	sec="$1"
+	pass="$2"
+	if [ -z "$pass" ] || printf '%s' "$sec" | grep -qiE '^OPEN$|^NONE$'; then
+		AUTH_MODE="OPEN"; ENC_TYPE="NONE"
+	elif printf '%s' "$sec" | grep -qi 'WPA3'; then
+		AUTH_MODE="WPA2PSKWPA3PSK"; ENC_TYPE="AES"
+	elif printf '%s' "$sec" | grep -qi 'TKIP' && ! printf '%s' "$sec" | grep -qi 'AES'; then
+		AUTH_MODE="WPA2PSK"; ENC_TYPE="TKIP"
+	else
+		AUTH_MODE="WPA2PSK"; ENC_TYPE="AES"
+	fi
+}
+
+dat_set() {
+	file="$1"; key="$2"; val="$3"
+	[ ! -f "$file" ] && return 0
+	if grep -q "^${key}=" "$file" 2>/dev/null; then
+		awk -v k="$key" -v v="$val" 'index($0, k "=") == 1 { print k "=" v; next } { print }' "$file" > "${file}.tmp" && mv "${file}.tmp" "$file"
+	else
+		printf '%s=%s\n' "$key" "$val" >> "$file"
+	fi
+}
+
+ensure_wwan_network() {
+	sta="$1"
+	uci -q batch <<EOU
+set network.wwan='interface'
+set network.wwan.proto='dhcp'
+set network.wwan.ifname='${sta}'
+set network.wwan.metric='10'
+set network.wwan.peerdns='1'
+commit network
+EOU
+	zidx=0
+	while uci -q get "firewall.@zone[$zidx].name" >/dev/null 2>&1; do
+		zname="$(uci -q get "firewall.@zone[$zidx].name")"
+		if [ "$zname" = "wan" ]; then
+			nets="$(uci -q get "firewall.@zone[$zidx].network")"
+			case " $nets " in
+				*" wwan "*) ;;
+				*)
+					uci add_list "firewall.@zone[$zidx].network=wwan"
+					uci commit firewall
+					/etc/init.d/firewall reload >/dev/null 2>&1 || true
+					;;
+			esac
+			break
+		fi
+		zidx=$((zidx + 1))
+	done
+}
+
+set_metrics() {
+	mode="$1"
+	if [ "$mode" = "wwan" ]; then
+		uci -q set network.wwan.metric='10'
+		uci -q set network.wan.metric='50'
+	else
+		uci -q set network.wwan.metric='50'
+		uci -q set network.wan.metric='10'
+	fi
+	uci commit network
+}
+
+rollback_sta() {
+	sta="$1"
+	iwpriv "$sta" set ApCliEnable=0 >/dev/null 2>&1 || true
+	ifdown wwan >/dev/null 2>&1 || true
+	ip addr flush dev "$sta" >/dev/null 2>&1 || true
+	ip link set "$sta" down >/dev/null 2>&1 || true
+}
+
+cmd_connect() {
+	band="${1:-2.4g}"
+	ssid="$2"
+	pass="$3"
+	bssid="$4"
+	channel="$5"
+	sec="${6:-WPA2PSK/AES}"
+
+	if [ -z "$ssid" ]; then
+		echo '{"ok":false,"error":"SSID is required"}'
+		return 1
+	fi
+
+	band_to_ifaces "$band"
+	parse_auth_enc "$sec" "$pass"
+	ensure_wwan_network "$STA_IF"
+
+	if [ "$BAND" = "2.4g" ] && [ -n "$channel" ] && printf '%s' "$channel" | grep -Eq '^[0-9]+$'; then
+		cur_ch="$(iwconfig "$AP_IF" 2>/dev/null | sed -n 's/.*Channel=\([0-9]\+\).*/\1/p' | head -n1)"
+		if [ "$cur_ch" != "$channel" ]; then
+			dat_set "$DAT_FILE" "Channel" "$channel"
+			iwpriv "$AP_IF" set Channel="$channel" >/dev/null 2>&1 || true
+			sleep 1
+		fi
+	fi
+
+	if [ "$BAND" = "2.4g" ]; then
+		iwpriv apclii0 set ApCliEnable=0 >/dev/null 2>&1 || true
+	else
+		iwpriv apcli0 set ApCliEnable=0 >/dev/null 2>&1 || true
+	fi
+
+	ip link set "$STA_IF" up >/dev/null 2>&1 || true
+	iwpriv "$STA_IF" set ApCliEnable=0 >/dev/null 2>&1 || true
+	iwpriv "$STA_IF" set ApCliAuthMode="$AUTH_MODE" >/dev/null 2>&1 || true
+	iwpriv "$STA_IF" set ApCliEncrypType="$ENC_TYPE" >/dev/null 2>&1 || true
+	iwpriv "$STA_IF" set ApCliSsid="$ssid" >/dev/null 2>&1 || true
+	if [ "$AUTH_MODE" != "OPEN" ] && [ -n "$pass" ]; then
+		iwpriv "$STA_IF" set ApCliWPAPSK="$pass" >/dev/null 2>&1 || true
+	fi
+	if [ -n "$bssid" ]; then
+		iwpriv "$STA_IF" set ApCliBssid="$bssid" >/dev/null 2>&1 || true
+	fi
+	iwpriv "$STA_IF" set ApCliEnable=1 >/dev/null 2>&1 || true
+
+	set_metrics wwan
+	ifup wwan >/dev/null 2>&1 || true
+
+	ok=0
+	ip=""
+	i=0
+	while [ "$i" -lt 18 ]; do
+		sleep 1
+		ip="$(ip -4 addr show dev "$STA_IF" 2>/dev/null | awk '/inet /{print $2}' | cut -d/ -f1 | head -n1)"
+		if [ -n "$ip" ]; then
+			ok=1
+			break
+		fi
+		i=$((i + 1))
+	done
+
+	if [ "$ok" -eq 1 ]; then
+		printf 'mode=wwan\nband=%s\niface=%s\nssid=%s\n' "$BAND" "$STA_IF" "$ssid" > "$ACTIVE_FLAG"
+		dat_set "$DAT_FILE" "ApCliEnable" "1"
+		dat_set "$DAT_FILE" "ApCliSsid" "$ssid"
+		dat_set "$DAT_FILE" "ApCliAuthMode" "$AUTH_MODE"
+		dat_set "$DAT_FILE" "ApCliEncrypType" "$ENC_TYPE"
+		[ -n "$pass" ] && dat_set "$DAT_FILE" "ApCliWPAPSK" "$pass"
+		cmd_status
+		return 0
+	else
+		rollback_sta "$STA_IF"
+		set_metrics 5g
+		rm -f "$ACTIVE_FLAG"
+		printf '{"ok":false,"error":"Timed out after 18s waiting for %s association/DHCP on %s","rolled_back":true}\n' "$(json_esc "$ssid")" "$STA_IF"
+		return 1
+	fi
+}
+
+cmd_save() {
+	band="${1:-2.4g}"
+	ssid="$2"
+	pass="$3"
+	bssid="$4"
+	sec="${5:-WPA2PSK/AES}"
+	if [ -z "$ssid" ]; then
+		echo '{"ok":false,"error":"SSID is required"}'
+		return 1
+	fi
+	parse_auth_enc "$sec" "$pass"
+	umask 077
+	cat <<EOC > "$CONF_FILE"
+WWAN_BAND='$(printf '%s' "$band" | sed "s/'/'\\\\''/g")'
+WWAN_SSID='$(printf '%s' "$ssid" | sed "s/'/'\\\\''/g")'
+WWAN_PASS='$(printf '%s' "$pass" | sed "s/'/'\\\\''/g")'
+WWAN_BSSID='$(printf '%s' "$bssid" | sed "s/'/'\\\\''/g")'
+WWAN_AUTH='$(printf '%s' "$AUTH_MODE" | sed "s/'/'\\\\''/g")'
+WWAN_ENC='$(printf '%s' "$ENC_TYPE" | sed "s/'/'\\\\''/g")'
+EOC
+	chmod 600 "$CONF_FILE"
+	printf '{"ok":true,"saved":true,"band":"%s","ssid":"%s"}\n' "$(json_esc "$band")" "$(json_esc "$ssid")"
+}
+
+cmd_toggle() {
+	target="$1"
+	load_conf
+	if [ -z "$target" ]; then
+		if [ -f "$ACTIVE_FLAG" ]; then
+			target="5g"
+		else
+			target="wwan"
+		fi
+	fi
+
+	if [ "$target" = "5g" ]; then
+		rollback_sta apcli0
+		rollback_sta apclii0
+		dat_set "$DAT_2G" "ApCliEnable" "0"
+		dat_set "$DAT_5G" "ApCliEnable" "0"
+		set_metrics 5g
+		rm -f "$ACTIVE_FLAG"
+		cmd_status
+		return 0
+	else
+		if [ -z "$SAVED_SSID" ]; then
+			echo '{"ok":false,"error":"No saved Wi-Fi Repeater profile. Run Setup Wizard first."}'
+			return 1
+		fi
+		cmd_connect "$SAVED_BAND" "$SAVED_SSID" "$SAVED_PASS" "$SAVED_BSSID" "" "$SAVED_AUTH/$SAVED_ENC"
+		return $?
+	fi
+}
+
+cmd_resolve_conflict() {
+	cur_lan="$(uci -q get network.lan.ipaddr)"
+	if [ "$cur_lan" = "192.168.10.1" ]; then
+		echo '{"ok":true,"new_lan_ip":"192.168.10.1","already_shifted":true}'
+		return 0
+	fi
+	uci -q set network.lan.ipaddr='192.168.10.1'
+	uci commit network
+	(
+		sleep 1
+		/etc/init.d/network reload >/dev/null 2>&1 || true
+		/etc/init.d/dnsmasq restart >/dev/null 2>&1 || true
+	) </dev/null >/dev/null 2>&1 &
+	echo '{"ok":true,"old_lan_ip":"192.168.1.1","new_lan_ip":"192.168.10.1","reloading":true}'
+}
+
+cmd_status() {
+	load_conf
+	mode="5g"
+	sta="apcli0"
+	band="2.4g"
+	if [ -f "$ACTIVE_FLAG" ]; then
+		mode="wwan"
+		f_sta="$(sed -n 's/^iface=//p' "$ACTIVE_FLAG" | head -n1)"
+		f_band="$(sed -n 's/^band=//p' "$ACTIVE_FLAG" | head -n1)"
+		[ -n "$f_sta" ] && sta="$f_sta"
+		[ -n "$f_band" ] && band="$f_band"
+	fi
+
+	iwc="$(iwconfig "$sta" 2>/dev/null)"
+	ssid="$(printf '%s\n' "$iwc" | sed -n 's/.*ESSID:"\([^"]*\)".*/\1/p' | head -n1)"
+	bssid="$(printf '%s\n' "$iwc" | sed -n 's/.*Access Point: \([0-9A-Fa-f:]\+\).*/\1/p' | head -n1)"
+	ch="$(printf '%s\n' "$iwc" | sed -n 's/.*Channel=\([0-9]\+\).*/\1/p' | head -n1)"
+	rssi="$(printf '%s\n' "$iwc" | sed -n 's/.*Signal level[=:]\(-\?[0-9]\+\).*/\1/p' | head -n1)"
+	[ -z "$ch" ] && ch="0"
+	[ -z "$rssi" ] && rssi="0"
+
+	ip="$(ip -4 addr show dev "$sta" 2>/dev/null | awk '/inet /{print $2}' | cut -d/ -f1 | head -n1)"
+	gw="$(ip route show default dev "$sta" 2>/dev/null | awk '/default via/{print $3}' | head -n1)"
+	if [ -z "$gw" ] && [ -n "$ip" ]; then
+		gw="$(ubus call network.interface.wwan status 2>/dev/null | sed -n 's/.*"nexthop": "\([^"]*\)".*/\1/p' | head -n1)"
+	fi
+	dns="$(awk '/^nameserver/{print $2}' /tmp/resolv.conf.auto 2>/dev/null | tr '\n' ',' | sed 's/,$//')"
+
+	conflict="false"
+	lan_ip="$(uci -q get network.lan.ipaddr)"
+	lan_prefix="$(printf '%s' "$lan_ip" | awk -F. '{print $1"."$2"."$3"."}')"
+	if [ -n "$ip" ] && [ -n "$lan_prefix" ] && printf '%s' "$ip" | grep -q "^${lan_prefix}"; then
+		conflict="true"
+	fi
+
+	link_up="false"
+	[ -n "$ip" ] && [ -n "$ssid" ] && link_up="true"
+	profile_saved="false"
+	[ -n "$SAVED_SSID" ] && profile_saved="true"
+
+	printf '{"ok":true,"mode":"%s","band":"%s","iface":"%s","ssid":"%s","bssid":"%s","channel":%s,"rssi":%s,"ip":"%s","gateway":"%s","dns":"%s","link_up":%s,"conflict_detected":%s,"lan_ip":"%s","profile_saved":%s,"saved_ssid":"%s","saved_band":"%s"}\n' \
+		"$mode" "$band" "$sta" "$(json_esc "$ssid")" "$(json_esc "$bssid")" "$ch" "$rssi" \
+		"$(json_esc "$ip")" "$(json_esc "$gw")" "$(json_esc "$dns")" "$link_up" "$conflict" \
+		"$(json_esc "$lan_ip")" "$profile_saved" "$(json_esc "$SAVED_SSID")" "$(json_esc "$SAVED_BAND")"
+}
+
+case "$1" in
+	scan|wwan_scan) shift; cmd_scan "$@" ;;
+	connect) shift; cmd_connect "$@" ;;
+	status) cmd_status ;;
+	save) shift; cmd_save "$@" ;;
+	toggle) shift; cmd_toggle "$@" ;;
+	resolve_conflict) cmd_resolve_conflict ;;
+	*) echo '{"ok":false,"error":"Usage: aw1000-wwan {scan|connect|status|save|toggle|resolve_conflict}"}'; exit 1 ;;
+esac

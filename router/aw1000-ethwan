@@ -1,0 +1,164 @@
+#!/bin/sh
+# ==============================================================================
+# /usr/bin/aw1000-ethwan — Smart LAN-to-WAN Auto-Sense for Telstra AW1000
+# Watches eth0/eth1 carrier state:
+#   - On LINK UP: safely probes (2-3s) for an upstream DHCP server WITHOUT
+#     dropping br-lan for normal laptop/LAN clients.
+#   - If upstream DHCP responds: detaches port from br-lan, binds wan_eth
+#     (metric 5, inside firewall wan zone), creates /tmp/aw1000-wwan.active
+#     so aw1000-rf-autopilot yields cleanly.
+#   - On LINK DOWN: returns port to br-lan, removes /tmp/aw1000-wwan.active,
+#     and restores 5G SIM (ccmni) routing.
+# ==============================================================================
+
+CONF_FLAG="/etc/aw1000-ethwan.enabled"
+STATE_FILE="/tmp/aw1000-ethwan.state"
+WWAN_FLAG="/tmp/aw1000-wwan.active"
+PORTS="eth0 eth1"
+
+ensure_wan_eth_uci() {
+	uci -q batch <<EOU
+set network.wan_eth='interface'
+set network.wan_eth.proto='dhcp'
+set network.wan_eth.auto='0'
+set network.wan_eth.metric='5'
+set network.wan_eth.peerdns='1'
+commit network
+EOU
+	zidx=0
+	while uci -q get "firewall.@zone[$zidx].name" >/dev/null 2>&1; do
+		zname="$(uci -q get "firewall.@zone[$zidx].name")"
+		if [ "$zname" = "wan" ]; then
+			nets="$(uci -q get "firewall.@zone[$zidx].network")"
+			case " $nets " in
+				*" wan_eth "*) ;;
+				*)
+					uci add_list "firewall.@zone[$zidx].network=wan_eth"
+					uci commit firewall
+					/etc/init.d/firewall reload >/dev/null 2>&1 || true
+					;;
+			esac
+			break
+		fi
+		zidx=$((zidx + 1))
+	done
+}
+
+cmd_status() {
+	enabled="false"
+	[ -f "$CONF_FLAG" ] && enabled="true"
+	active="false"
+	port=""
+	ip=""
+	gw=""
+	if [ -f "$STATE_FILE" ]; then
+		active="true"
+		port="$(sed -n 's/^port=//p' "$STATE_FILE" | head -n1)"
+		[ -n "$port" ] && ip="$(ip -4 addr show dev "$port" 2>/dev/null | awk '/inet /{print $2}' | cut -d/ -f1 | head -n1)"
+		[ -n "$port" ] && gw="$(ip route show default dev "$port" 2>/dev/null | awk '/default via/{print $3}' | head -n1)"
+	fi
+	conflict="false"
+	lan_ip="$(uci -q get network.lan.ipaddr)"
+	lan_prefix="$(printf '%s' "$lan_ip" | awk -F. '{print $1"."$2"."$3"."}')"
+	if [ -n "$ip" ] && [ -n "$lan_prefix" ] && printf '%s' "$ip" | grep -q "^${lan_prefix}"; then
+		conflict="true"
+	fi
+	mode="5g"
+	if [ "$active" = "true" ]; then mode="ethwan"
+	elif [ -f "$WWAN_FLAG" ]; then mode="wwan"
+	fi
+	printf '{"ok":true,"enabled":%s,"active":%s,"mode":"%s","port":"%s","ip":"%s","gateway":"%s","conflict_detected":%s,"lan_ip":"%s"}\n' \
+		"$enabled" "$active" "$mode" "$port" "$ip" "$gw" "$conflict" "$lan_ip"
+}
+
+cmd_activate() {
+	p="$1"
+	[ -z "$p" ] && return 1
+	ensure_wan_eth_uci
+	brctl delif br-lan "$p" >/dev/null 2>&1 || true
+	uci -q set "network.wan_eth.ifname=$p"
+	uci commit network
+	ifup wan_eth >/dev/null 2>&1 || true
+	printf 'mode=ethwan\nport=%s\n' "$p" > "$STATE_FILE"
+	printf 'mode=ethwan\niface=%s\n' "$p" > "$WWAN_FLAG"
+}
+
+cmd_deactivate() {
+	if [ -f "$STATE_FILE" ]; then
+		p="$(sed -n 's/^port=//p' "$STATE_FILE" | head -n1)"
+		ifdown wan_eth >/dev/null 2>&1 || true
+		[ -n "$p" ] && ip addr flush dev "$p" >/dev/null 2>&1 || true
+		[ -n "$p" ] && brctl addif br-lan "$p" >/dev/null 2>&1 || true
+		rm -f "$STATE_FILE"
+	fi
+	# Only remove WWAN_FLAG if it was set by ethwan
+	if [ -f "$WWAN_FLAG" ] && grep -q '^mode=ethwan' "$WWAN_FLAG" 2>/dev/null; then
+		rm -f "$WWAN_FLAG"
+	fi
+}
+
+probe_dhcp() {
+	p="$1"
+	# Safe 2-3s read-only probe script that writes a marker if a DHCP offer arrives
+	rm -f /tmp/aw1000-ethwan-probe.ok
+	cat > /tmp/aw1000-ethwan-probe.sh <<'EOP'
+#!/bin/sh
+[ "$1" = "bound" ] || [ "$1" = "renew" ] || [ -n "$ip" ] && echo "OK" > /tmp/aw1000-ethwan-probe.ok
+EOP
+	chmod +x /tmp/aw1000-ethwan-probe.sh
+	udhcpc -n -q -t 2 -T 1 -i "$p" -s /tmp/aw1000-ethwan-probe.sh >/dev/null 2>&1 || true
+	rm -f /tmp/aw1000-ethwan-probe.sh
+	if [ -f /tmp/aw1000-ethwan-probe.ok ]; then
+		rm -f /tmp/aw1000-ethwan-probe.ok
+		return 0
+	fi
+	return 1
+}
+
+cmd_watch() {
+	ensure_wan_eth_uci
+	prev_eth0=0
+	prev_eth1=0
+	while true; do
+		if [ ! -f "$CONF_FLAG" ]; then
+			[ -f "$STATE_FILE" ] && cmd_deactivate
+			sleep 4
+			continue
+		fi
+		# If currently active, watch carrier on active port
+		if [ -f "$STATE_FILE" ]; then
+			act_p="$(sed -n 's/^port=//p' "$STATE_FILE" | head -n1)"
+			car="$(cat "/sys/class/net/${act_p}/carrier" 2>/dev/null || echo 0)"
+			if [ "$car" != "1" ]; then
+				cmd_deactivate
+			fi
+			sleep 3
+			continue
+		fi
+		# Otherwise check for newly plugged ports
+		for p in $PORTS; do
+			car="$(cat "/sys/class/net/${p}/carrier" 2>/dev/null || echo 0)"
+			if [ "$p" = "eth0" ]; then prev="$prev_eth0"; prev_eth0="$car"
+			else prev="$prev_eth1"; prev_eth1="$car"
+			fi
+			if [ "$car" = "1" ] && [ "$prev" = "0" ]; then
+				sleep 1
+				if probe_dhcp "$p"; then
+					cmd_activate "$p"
+					break
+				fi
+			fi
+		done
+		sleep 3
+	done
+}
+
+case "$1" in
+	status) cmd_status ;;
+	enable) touch "$CONF_FLAG"; ensure_wan_eth_uci; cmd_status ;;
+	disable) rm -f "$CONF_FLAG"; cmd_deactivate; cmd_status ;;
+	activate) shift; cmd_activate "$1"; cmd_status ;;
+	deactivate) cmd_deactivate; cmd_status ;;
+	watch) cmd_watch ;;
+	*) echo '{"ok":false,"error":"Usage: aw1000-ethwan {status|enable|disable|activate|deactivate|watch}"}'; exit 1 ;;
+esac

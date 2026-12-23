@@ -1,0 +1,13 @@
+{
+  "admin/network/repeater": {
+    "title": "Wi-Fi Repeater",
+    "order": 35,
+    "action": {
+      "type": "view",
+      "path": "network/repeater"
+    },
+    "depends": {
+      "acl": [ "aw1000-pwa-readonly" ]
+    }
+  }
+}

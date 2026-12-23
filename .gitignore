@@ -44,3 +44,7 @@ aw1000-pwa/DEPLOY.md
 aw1000-pwa/dist/
 aw1000-pwa/design-mock.html
 aw1000-release/SHA256SUMS.txt
+!router/aw1000-wwan
+!router/aw1000-ethwan
+!router/aw1000-ethwan.initd
+*.squashfs
