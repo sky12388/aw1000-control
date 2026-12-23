@@ -581,9 +581,15 @@
   }
 })();
 
-/* SKYOS_3GINFO_10BAR: Upgrade 3ginfo-lite Signal strength to 10-bar rainbow meter */
+/* SKYOS_3GINFO_10BAR: Upgrade 3ginfo-lite Signal strength to unified 10-bar rainbow meter */
 (function () {
   var COLORS = ["#ef4444","#f97316","#f97316","#f59e0b","#eab308","#eab308","#84cc16","#22c55e","#10b981","#10b981"];
+  function computeUnifiedPct(rsrp, sinr, fallback) {
+    if (rsrp === null || isNaN(rsrp)) return fallback;
+    var rn = Math.max(0, Math.min(1, (rsrp + 125) / 50));
+    var score = (sinr !== null && !isNaN(sinr)) ? (rn * 0.60 + Math.max(0, Math.min(1, (sinr + 5) / 30)) * 0.40) : rn;
+    return Math.max(10, Math.min(100, Math.round(10 + score * 90)));
+  }
   function render10Bar(pct) {
     var filled = Math.max(0, Math.min(10, Math.round((pct || 0) / 10)));
     var wrap = document.createElement("span");
@@ -600,21 +606,29 @@
   function upgrade() {
     if (window.location.pathname.indexOf("3ginfo") === -1) return;
     var rows = document.querySelectorAll("tr, .tr");
+    var rsrp = null, sinr = null, sigRow = null, rawPct = 0;
     for (var r = 0; r < rows.length; r++) {
       var txt = rows[r].textContent || "";
-      if (/Signal strength/i.test(txt)) {
+      if (/\bRSRP\b/i.test(txt)) {
+        var rm = txt.match(/(-?\d+(?:\.\d+)?)\s*dBm/i);
+        if (rm) rsrp = parseFloat(rm[1]);
+      } else if (/\bSINR\b/i.test(txt)) {
+        var sm = txt.match(/(-?\d+(?:\.\d+)?)\s*dB/i);
+        if (sm) sinr = parseFloat(sm[1]);
+      } else if (/Signal strength/i.test(txt)) {
         var m = txt.match(/(\d{1,3})\s*%/);
-        if (!m) continue;
-        var pct = parseInt(m[1], 10);
-        var valCell = rows[r].children[1];
-        if (!valCell) continue;
-        if (valCell.getAttribute("data-skyos-pct") === String(pct)) continue;
-        valCell.setAttribute("data-skyos-pct", String(pct));
-        var oldIcon = valCell.querySelector(".skyos-10bar-meter, img");
-        if (oldIcon) oldIcon.remove();
-        valCell.insertBefore(render10Bar(pct), valCell.firstChild);
+        if (m) { sigRow = rows[r]; rawPct = parseInt(m[1], 10); }
       }
     }
+    if (!sigRow) return;
+    var pct = computeUnifiedPct(rsrp, sinr, rawPct);
+    var valCell = sigRow.children[1];
+    if (!valCell) return;
+    if (valCell.getAttribute("data-skyos-pct") === String(pct)) return;
+    valCell.setAttribute("data-skyos-pct", String(pct));
+    var oldIcon = valCell.querySelector(".skyos-10bar-meter, img");
+    if (oldIcon) oldIcon.remove();
+    valCell.insertBefore(render10Bar(pct), valCell.firstChild);
   }
   setInterval(upgrade, 1200);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", upgrade);
