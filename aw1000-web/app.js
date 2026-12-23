@@ -2,15 +2,15 @@
   "use strict";
 
   const SIGNAL_TIERS = [
-    { step: 1,  pct: 10,  rsrp: -120, sinr: -2, ta: 19, color: "#18181B", glow: "rgba(113,113,122,0.5)", label: "Weak Signal" },
+    { step: 1,  pct: 10,  rsrp: -120, sinr: -2, ta: 19, color: "#DC2626", glow: "rgba(220,38,38,0.5)",   label: "Weak Signal" },
     { step: 2,  pct: 20,  rsrp: -116, sinr: 1,  ta: 16, color: "#EF4444", glow: "rgba(239,68,68,0.5)",   label: "Weak Signal" },
-    { step: 3,  pct: 30,  rsrp: -113, sinr: 3,  ta: 14, color: "#EAB308", glow: "rgba(234,179,8,0.5)",   label: "Weak Signal" },
-    { step: 4,  pct: 40,  rsrp: -107, sinr: 6,  ta: 12, color: "#F59E0B", glow: "rgba(245,158,11,0.5)",  label: "Fair Signal" },
-    { step: 5,  pct: 50,  rsrp: -102, sinr: 10, ta: 10, color: "#F97316", glow: "rgba(249,115,22,0.5)",  label: "Fair Signal" },
-    { step: 6,  pct: 60,  rsrp: -97,  sinr: 14, ta: 8,  color: "#84CC16", glow: "rgba(132,204,22,0.5)",  label: "Good Signal" },
-    { step: 7,  pct: 70,  rsrp: -93,  sinr: 18, ta: 7,  color: "#10B981", glow: "rgba(16,185,129,0.5)",  label: "Good Signal" },
-    { step: 8,  pct: 80,  rsrp: -89,  sinr: 22, ta: 6,  color: "#14B8A6", glow: "rgba(20,184,166,0.5)",  label: "Good Signal" },
-    { step: 9,  pct: 90,  rsrp: -84,  sinr: 26, ta: 5,  color: "#06B6D4", glow: "rgba(6,182,212,0.5)",   label: "Excellent Signal" },
+    { step: 3,  pct: 30,  rsrp: -113, sinr: 3,  ta: 14, color: "#F97316", glow: "rgba(249,115,22,0.5)",  label: "Weak Signal" },
+    { step: 4,  pct: 40,  rsrp: -107, sinr: 6,  ta: 12, color: "#FB923C", glow: "rgba(251,146,60,0.5)",  label: "Fair Signal" },
+    { step: 5,  pct: 50,  rsrp: -102, sinr: 10, ta: 10, color: "#F59E0B", glow: "rgba(245,158,11,0.5)",  label: "Fair Signal" },
+    { step: 6,  pct: 60,  rsrp: -97,  sinr: 14, ta: 8,  color: "#EAB308", glow: "rgba(234,179,8,0.5)",   label: "Good Signal" },
+    { step: 7,  pct: 70,  rsrp: -93,  sinr: 18, ta: 7,  color: "#A3E635", glow: "rgba(163,230,53,0.5)",  label: "Good Signal" },
+    { step: 8,  pct: 80,  rsrp: -89,  sinr: 22, ta: 6,  color: "#84CC16", glow: "rgba(132,204,22,0.5)",  label: "Good Signal" },
+    { step: 9,  pct: 90,  rsrp: -84,  sinr: 26, ta: 5,  color: "#22C55E", glow: "rgba(34,197,94,0.5)",   label: "Excellent Signal" },
     { step: 10, pct: 100, rsrp: -78,  sinr: 30, ta: 4,  color: "#00E676", glow: "rgba(0,230,118,0.55)",  label: "Excellent Signal" }
   ];
 
@@ -73,8 +73,8 @@
         const h = 20 + b.step * 8;
         const border = b.step === 1 ? "border-color:#52525B;" : "";
         const style = lit
-          ? `height:${h}%;background:${tier.color};box-shadow:0 0 12px -1px ${tier.glow};${border}`
-          : `height:${h}%;background:${b.color};${border}`;
+          ? `height:${h}%;background:${b.color};box-shadow:0 0 12px -1px ${b.glow};opacity:1;${border}`
+          : `height:${h}%;background:rgba(148,163,184,0.18);opacity:0.45;${border}`;
         return `
           <div class="bar-col">
             <div class="bar-fill ${lit ? "lit" : ""}" style="${style}"></div>
