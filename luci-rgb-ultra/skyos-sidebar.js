@@ -581,9 +581,17 @@
   }
 })();
 
-/* SKYOS_3GINFO_10BAR: Upgrade 3ginfo-lite Signal strength to unified 10-bar rainbow meter & % */
+/* SKYOS_3GINFO_10BAR: Zero-flicker MutationObserver replacing legacy 5 green bars with unified 10-bar rainbow meter & % */
 (function () {
   var COLORS = ["#dc2626","#ef4444","#f97316","#fb923c","#f59e0b","#eab308","#84cc16","#22c55e","#10b981","#00e676"];
+  var isApplying = false;
+  function ensureHideStyle() {
+    if (document.getElementById("skyos-3ginfo-hide-legacy")) return;
+    var st = document.createElement("style");
+    st.id = "skyos-3ginfo-hide-legacy";
+    st.textContent = "#signal > img, #signal > svg, #signal .signal-bars { display: none !important; }";
+    (document.head || document.documentElement).appendChild(st);
+  }
   function computeUnifiedPct(rsrp, sinr, fallback) {
     if (rsrp === null || isNaN(rsrp)) return fallback;
     var rn = Math.max(0, Math.min(1, (rsrp + 125) / 50));
@@ -604,9 +612,11 @@
     return wrap;
   }
   function upgrade() {
-    if (window.location.pathname.indexOf("3ginfo") === -1) return;
+    if (isApplying || window.location.pathname.indexOf("3ginfo") === -1) return;
+    ensureHideStyle();
+    var valCell = document.getElementById("signal");
+    var rsrp = null, sinr = null, rawPct = 0;
     var rows = document.querySelectorAll("tr, .tr");
-    var rsrp = null, sinr = null, sigRow = null, rawPct = 0;
     for (var r = 0; r < rows.length; r++) {
       var txt = rows[r].textContent || "";
       if (/\bRSRP\b/i.test(txt)) {
@@ -616,28 +626,43 @@
         var sm = txt.match(/(-?\d+(?:\.\d+)?)\s*dB/i);
         if (sm) sinr = parseFloat(sm[1]);
       } else if (/Signal strength/i.test(txt)) {
+        if (!valCell) valCell = rows[r].children[1];
         var m = txt.match(/(\d{1,3})\s*%/);
-        if (m) { sigRow = rows[r]; rawPct = parseInt(m[1], 10); }
+        if (m) rawPct = parseInt(m[1], 10);
       }
     }
-    if (!sigRow) return;
+    if (!valCell) return;
     var pct = computeUnifiedPct(rsrp, sinr, rawPct);
     var filled = Math.max(0, Math.min(10, Math.round(pct / 10)));
-    var valCell = sigRow.children[1];
-    if (!valCell) return;
-    if (valCell.getAttribute("data-skyos-pct") === String(pct)) return;
-    valCell.setAttribute("data-skyos-pct", String(pct));
-    var oldIcon = valCell.querySelector(".skyos-10bar-meter, img");
-    if (oldIcon) oldIcon.remove();
-    valCell.innerHTML = "";
-    valCell.appendChild(render10Bar(pct));
-    var lbl = document.createElement("span");
-    lbl.textContent = pct + "% (Bar " + filled + " of 10)";
-    valCell.appendChild(lbl);
+    var expected = pct + "% (Bar " + filled + " of 10)";
+    if (valCell.getAttribute("data-skyos-pct") === String(pct) &&
+        valCell.querySelector(".skyos-10bar-meter") &&
+        valCell.textContent.indexOf(expected) !== -1) {
+      return;
+    }
+    isApplying = true;
+    try {
+      valCell.setAttribute("data-skyos-pct", String(pct));
+      valCell.innerHTML = "";
+      valCell.appendChild(render10Bar(pct));
+      var lbl = document.createElement("span");
+      lbl.textContent = expected;
+      valCell.appendChild(lbl);
+    } finally {
+      isApplying = false;
+    }
   }
-  setInterval(upgrade, 1200);
-  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", upgrade);
-  else upgrade();
+  function boot() {
+    if (window.location.pathname.indexOf("3ginfo") === -1) return;
+    ensureHideStyle();
+    upgrade();
+    if (window.MutationObserver && !window.__skyos3gObserver) {
+      window.__skyos3gObserver = new MutationObserver(function () { upgrade(); });
+      window.__skyos3gObserver.observe(document.body || document.documentElement, { childList: true, subtree: true, characterData: true });
+    }
+  }
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", boot);
+  else boot();
 })();
 
 /* SKYOS_WIFI_FRIENDLY: User-friendly Quick Wi-Fi Hotspots overlay on /mtk/wifi */
