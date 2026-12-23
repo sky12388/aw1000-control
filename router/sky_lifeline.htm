@@ -89,6 +89,21 @@
         <button class="ll-btn sec" type="button" onclick="llSetPw()">Update Password</button>
       </div>
     </div>
+
+    <!-- WAN Auto-Recovery Guardian -->
+    <div class="ll-card">
+      <div class="ll-card-top">
+        <h3>Auto-Recovery Guardian</h3>
+        <span id="wg-badge" class="ll-badge">Checking…</span>
+      </div>
+      <div id="wg-info" class="ll-ip">RTT: — · Loss: —</div>
+      <div class="ll-btns" style="margin-bottom: 10px;">
+        <button id="wg-toggle" class="ll-btn sec" type="button" onclick="llWgToggle()">Toggle</button>
+        <button class="ll-btn pri" type="button" onclick="llAction({action:'guardian_refresh'})">Refresh 5G Now</button>
+      </div>
+      <label class="ll-label">Recent Recovery Log</label>
+      <pre id="wg-log" style="margin:0;max-height:110px;overflow:auto;background:rgba(2,6,23,.72);color:#94a3b8;border:1px solid rgba(148,163,184,.22);border-radius:9px;padding:8px;font-size:.72rem;white-space:pre-wrap;">No events yet</pre>
+    </div>
   </div>
 </div>
 <div id="ll-toast" class="ll-toast"></div>
@@ -126,7 +141,23 @@
     shB.className = sh.running ? 'll-badge ok' : 'll-badge err';
     shB.textContent = sh.running ? 'Running' : 'Stopped';
     shI.textContent = 'Port: ' + (sh.port || '22') + (sh.firewall_ok ? ' · FW OK' : ' · Click Restart for VPN FW');
+
+    var wg = d.guardian || {};
+    var wgB = document.getElementById('wg-badge');
+    var wgI = document.getElementById('wg-info');
+    var wgT = document.getElementById('wg-toggle');
+    window._wgEnabled = wg.enabled === 1;
+    var h = wg.health || 'Unknown';
+    wgB.className = h === 'Healthy' ? 'll-badge ok' : (h === 'Down' ? 'll-badge err' : 'll-badge warn');
+    wgB.textContent = h;
+    wgI.textContent = 'RTT: ' + (wg.rtt_ms != null ? wg.rtt_ms + ' ms' : '—') + ' · Loss: ' + (wg.loss != null ? wg.loss + '%' : '—');
+    if (wgT) wgT.textContent = window._wgEnabled ? 'Disable Guardian' : 'Enable Guardian';
+    var wgLog = document.getElementById('wg-log');
+    if (wgLog && d.guardian_log) wgLog.textContent = d.guardian_log.trim() || 'No events yet';
   }
+  window.llWgToggle = function(){
+    window.llAction({ action: 'guardian_toggle', enabled: !window._wgEnabled });
+  };
   window.llRefresh = function(){
     fetch(API, { credentials: 'same-origin' }).then(function(r){ return r.json(); }).then(render).catch(function(){ toast('Failed to read status', false); });
   };

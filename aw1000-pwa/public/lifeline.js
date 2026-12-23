@@ -67,6 +67,16 @@
     shB.className = sh.running ? 'll-pbadge ok' : 'll-pbadge err';
     shB.textContent = sh.running ? 'Running' : 'Stopped';
     shI.textContent = 'Port ' + (sh.port || '22') + (sh.firewall_ok ? ' · FW OK' : ' · Click Restart for VPN FW');
+
+    var wg = d.guardian || {};
+    var wgB = document.getElementById('ll-p-wgb'), wgI = document.getElementById('ll-p-wgi'), wgT = document.getElementById('ll-p-wgt');
+    window._pwaWgEn = wg.enabled === 1;
+    var h = wg.health || 'Unknown';
+    if (wgB) { wgB.className = h === 'Healthy' ? 'll-pbadge ok' : (h === 'Down' ? 'll-pbadge err' : 'll-pbadge warn'); wgB.textContent = h; }
+    if (wgI) wgI.textContent = 'RTT: ' + (wg.rtt_ms != null ? wg.rtt_ms + ' ms' : '—') + ' · Loss: ' + (wg.loss != null ? wg.loss + '%' : '—');
+    if (wgT) wgT.textContent = window._pwaWgEn ? 'Disable' : 'Enable';
+    var wgL = document.getElementById('ll-p-wgl');
+    if (wgL && d.guardian_log) wgL.textContent = d.guardian_log.trim() || 'No events yet';
   }
 
   function mount() {
@@ -98,6 +108,10 @@
       '<div class="ll-pbtns" style="margin-bottom:8px"><button id="ll-p-shr" class="ll-pbtn pri" type="button">Enable / Restart SSH</button></div>' +
       '<input id="ll-p-shpw" class="ll-pinp" type="password" placeholder="New root password (min 4 chars)" />' +
       '<button id="ll-p-shps" class="ll-pbtn sec" type="button">Update Password</button></div>' +
+      '<div class="ll-pcard"><div class="ll-prow"><b>Auto-Recovery Guardian</b><span id="ll-p-wgb" class="ll-pbadge">…</span></div>' +
+      '<div id="ll-p-wgi" class="ll-pip">RTT: — · Loss: —</div>' +
+      '<div class="ll-pbtns" style="margin-bottom:8px"><button id="ll-p-wgt" class="ll-pbtn sec" type="button">Toggle</button><button id="ll-p-wgr" class="ll-pbtn pri" type="button">Refresh 5G Now</button></div>' +
+      '<pre id="ll-p-wgl" style="margin:0;max-height:90px;overflow:auto;background:#0b1120;color:#94a3b8;border:1px solid rgba(148,163,184,.2);border-radius:8px;padding:6px;font-size:10px;white-space:pre-wrap">No events yet</pre></div>' +
       '<div id="ll-ptoast"></div></div>';
     document.body.appendChild(fab);
     document.body.appendChild(modal);
@@ -133,6 +147,8 @@
       act({ action: 'ssh_passwd', password: pw });
       document.getElementById('ll-p-shpw').value = '';
     };
+    document.getElementById('ll-p-wgt').onclick = function () { act({ action: 'guardian_toggle', enabled: !window._pwaWgEn }); };
+    document.getElementById('ll-p-wgr').onclick = function () { act({ action: 'guardian_refresh' }); };
   }
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', mount);
