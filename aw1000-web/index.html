@@ -412,8 +412,30 @@
 
     <section class="section" id="v1017-benchmark">
       <div class="section-head">
-        <h2>AW1000_5G_ULTRA v1.0.17 — Before vs. After Benchmark</h2>
+        <h2>What's New in SkyOS v1.0.17</h2>
         <p>Slimmed, hard-reset-proof dual-slot A/B SquashFS build with Tri-Mode WAN Failover, SkyOS Dark RGB UI, PWA Dark Mode sync, and 10-bar multi-color signal meters.</p>
+      </div>
+      <div class="features-grid" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:1rem;margin-bottom:1.25rem">
+        <div class="card">
+          <h3>Automatic Wired Ethernet WAN</h3>
+          <p>Smart LAN-to-WAN auto-sense (<code>aw1000-ethwan</code>) on <code>eth0</code>/<code>eth1</code>. Plug in any internet-carrying Ethernet cable and it switches to Wired WAN (<code>metric 5</code>) with subnet conflict detection, then falls back to 5G SIM when unplugged while keeping LAN ports untouched.</p>
+        </div>
+        <div class="card">
+          <h3>Wi-Fi Repeater &amp; Recon Mode</h3>
+          <p>Dual-band wireless repeater (<code>aw1000-wwan</code>) with BSSID/OUI/channel/bandwidth/encryption/PMF/WPS recon scanner, descending signal sorting, 4-step PWA wizard, and automatic RF autopilot pause guard (<code>/tmp/aw1000-wwan.active</code>).</p>
+        </div>
+        <div class="card">
+          <h3>Tri-Mode WAN Failover</h3>
+          <p>Seamless failover across <strong>Wired Ethernet WAN &harr; Wi-Fi Repeater &harr; 5G/LTE Cellular (Fibocom FG360)</strong> with live status pills in both SkyOS UI and PWA.</p>
+        </div>
+        <div class="card">
+          <h3>Hard-Reset-Proof A/B <code>/rom</code></h3>
+          <p>All SkyOS dark RGB (<code>skywalker-rgb</code>) theme assets, collapsible sidebar, PWA (<code>/app/</code>), <code>aw1000-wwan</code>, <code>aw1000-ethwan</code>, <code>aw1000-rf-autopilot</code>, PassWall 2 (Xray), Tailscale, and NetBird baked straight into read-only <code>/rom</code> (<code>397</code> device nodes, <code>0</code> <code>.bak</code> leftovers, default login <code>root</code> / <code>password</code>).</p>
+        </div>
+        <div class="card">
+          <h3>SkyOS Dark RGB &amp; PWA Sync</h3>
+          <p>Unified Dark Mode default (<code>rgb-theme</code> sync), unauthenticated read-only <code>/cgi-bin/sky-telemetry</code> live feed, <code>SKYOS_LUCI_SANITIZER</code>, zero orphaned menus, and the <strong>10-Bar Multi-Color Rainbow Signal Meter</strong> across Overview, <code>3ginfo-lite</code>, and PWA.</p>
+        </div>
       </div>
       <div class="card" style="overflow-x:auto;margin-bottom:1rem">
         <table style="width:100%;border-collapse:collapse;font-size:.92rem">
