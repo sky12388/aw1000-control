@@ -581,9 +581,9 @@
   }
 })();
 
-/* SKYOS_3GINFO_10BAR: Upgrade 3ginfo-lite Signal strength to unified 10-bar rainbow meter */
+/* SKYOS_3GINFO_10BAR: Upgrade 3ginfo-lite Signal strength to unified 10-bar rainbow meter & % */
 (function () {
-  var COLORS = ["#ef4444","#f97316","#f97316","#f59e0b","#eab308","#eab308","#84cc16","#22c55e","#10b981","#10b981"];
+  var COLORS = ["#dc2626","#ef4444","#f97316","#fb923c","#f59e0b","#eab308","#84cc16","#22c55e","#10b981","#00e676"];
   function computeUnifiedPct(rsrp, sinr, fallback) {
     if (rsrp === null || isNaN(rsrp)) return fallback;
     var rn = Math.max(0, Math.min(1, (rsrp + 125) / 50));
@@ -622,13 +622,18 @@
     }
     if (!sigRow) return;
     var pct = computeUnifiedPct(rsrp, sinr, rawPct);
+    var filled = Math.max(0, Math.min(10, Math.round(pct / 10)));
     var valCell = sigRow.children[1];
     if (!valCell) return;
     if (valCell.getAttribute("data-skyos-pct") === String(pct)) return;
     valCell.setAttribute("data-skyos-pct", String(pct));
     var oldIcon = valCell.querySelector(".skyos-10bar-meter, img");
     if (oldIcon) oldIcon.remove();
-    valCell.insertBefore(render10Bar(pct), valCell.firstChild);
+    valCell.innerHTML = "";
+    valCell.appendChild(render10Bar(pct));
+    var lbl = document.createElement("span");
+    lbl.textContent = pct + "% (Bar " + filled + " of 10)";
+    valCell.appendChild(lbl);
   }
   setInterval(upgrade, 1200);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", upgrade);

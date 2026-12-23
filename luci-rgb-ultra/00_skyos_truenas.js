@@ -182,16 +182,16 @@ function makeSignalBars(sigVal) {
   pct = valid ? Math.max(0, Math.min(100, pct)) : 0;
   var activeBars = valid ? Math.round(pct / 10) : 0;
   var palette = [
-    { bg: '#1e293b', border: '#64748b', glow: 'none' },
     { bg: '#dc2626', border: '#dc2626', glow: '0 0 6px rgba(220,38,38,0.45)' },
     { bg: '#ef4444', border: '#ef4444', glow: '0 0 6px rgba(239,68,68,0.45)' },
     { bg: '#f97316', border: '#f97316', glow: '0 0 6px rgba(249,115,22,0.45)' },
     { bg: '#fb923c', border: '#fb923c', glow: '0 0 6px rgba(251,146,60,0.45)' },
-    { bg: '#facc15', border: '#facc15', glow: '0 0 6px rgba(250,204,21,0.45)' },
-    { bg: '#bef264', border: '#bef264', glow: '0 0 6px rgba(190,242,100,0.45)' },
+    { bg: '#f59e0b', border: '#f59e0b', glow: '0 0 6px rgba(245,158,11,0.45)' },
+    { bg: '#eab308', border: '#eab308', glow: '0 0 6px rgba(234,179,8,0.45)' },
     { bg: '#84cc16', border: '#84cc16', glow: '0 0 6px rgba(132,204,22,0.45)' },
-    { bg: '#22c55e', border: '#22c55e', glow: '0 0 7px rgba(34,197,94,0.55)' },
-    { bg: '#10b981', border: '#10b981', glow: '0 0 10px rgba(16,185,129,0.75)' }
+    { bg: '#22c55e', border: '#22c55e', glow: '0 0 7px rgba(34,197,94,0.50)' },
+    { bg: '#10b981', border: '#10b981', glow: '0 0 8px rgba(16,185,129,0.55)' },
+    { bg: '#00e676', border: '#00e676', glow: '0 0 10px rgba(0,230,118,0.65)' }
   ];
   var cols = [];
   for (var i = 0; i < 10; i++) {

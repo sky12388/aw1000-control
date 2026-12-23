@@ -131,7 +131,7 @@ async function autoFailoverProbe() {
 }
 
 function isAnyModalOpen() {
-  return Boolean(state.endpointModalOpen || state.confirmModal || state.trustModalOpen || state.loginModalOpen);
+  return Boolean(state.endpointModalOpen || state.confirmModal || state.trustModalOpen || state.loginModalOpen || state.renameModal);
 }
 
 function isFormFieldFocused() {
@@ -517,16 +517,16 @@ function toggleBeeper() {
 // ============================================================================
 
 const SIGNAL_STEPS = [
-  { step: 1,  pct: 10,  color: "#18181B", glow: "rgba(113, 113, 122, 0.45)", cls: "poor",      label: "Weak Signal" },
-  { step: 2,  pct: 20,  color: "#EF4444", glow: "rgba(239, 68, 68, 0.45)",   cls: "poor",      label: "Weak Signal" },
-  { step: 3,  pct: 30,  color: "#EAB308", glow: "rgba(234, 179, 8, 0.45)",   cls: "fair",      label: "Weak Signal" },
-  { step: 4,  pct: 40,  color: "#F59E0B", glow: "rgba(245, 158, 11, 0.45)",  cls: "fair",      label: "Fair Signal" },
-  { step: 5,  pct: 50,  color: "#F97316", glow: "rgba(249, 115, 22, 0.45)",  cls: "fair",      label: "Fair Signal" },
-  { step: 6,  pct: 60,  color: "#84CC16", glow: "rgba(132, 204, 22, 0.45)",  cls: "good",      label: "Good Signal" },
-  { step: 7,  pct: 70,  color: "#10B981", glow: "rgba(16, 185, 129, 0.45)",  cls: "good",      label: "Good Signal" },
-  { step: 8,  pct: 80,  color: "#14B8A6", glow: "rgba(20, 184, 166, 0.45)",  cls: "good",      label: "Good Signal" },
-  { step: 9,  pct: 90,  color: "#06B6D4", glow: "rgba(6, 182, 212, 0.48)",   cls: "excellent", label: "Excellent Signal" },
-  { step: 10, pct: 100, color: "#00E676", glow: "rgba(0, 230, 118, 0.52)",   cls: "excellent", label: "Excellent Signal" }
+  { step: 1,  pct: 10,  color: "#dc2626", glow: "rgba(220, 38, 38, 0.45)",   cls: "poor",      label: "Weak Signal" },
+  { step: 2,  pct: 20,  color: "#ef4444", glow: "rgba(239, 68, 68, 0.45)",   cls: "poor",      label: "Weak Signal" },
+  { step: 3,  pct: 30,  color: "#f97316", glow: "rgba(249, 115, 22, 0.45)",  cls: "fair",      label: "Weak Signal" },
+  { step: 4,  pct: 40,  color: "#fb923c", glow: "rgba(251, 146, 60, 0.45)",  cls: "fair",      label: "Fair Signal" },
+  { step: 5,  pct: 50,  color: "#f59e0b", glow: "rgba(245, 158, 11, 0.45)",  cls: "fair",      label: "Fair Signal" },
+  { step: 6,  pct: 60,  color: "#eab308", glow: "rgba(234, 179, 8, 0.45)",   cls: "good",      label: "Good Signal" },
+  { step: 7,  pct: 70,  color: "#84cc16", glow: "rgba(132, 204, 22, 0.45)",  cls: "good",      label: "Good Signal" },
+  { step: 8,  pct: 80,  color: "#22c55e", glow: "rgba(34, 197, 94, 0.50)",   cls: "good",      label: "Good Signal" },
+  { step: 9,  pct: 90,  color: "#10b981", glow: "rgba(16, 185, 129, 0.55)",  cls: "excellent", label: "Excellent Signal" },
+  { step: 10, pct: 100, color: "#00e676", glow: "rgba(0, 230, 118, 0.60)",   cls: "excellent", label: "Excellent Signal" }
 ];
 
 function computeSignalStep(cell) {
@@ -761,84 +761,240 @@ function renderLoadingSkeleton() {
 // Screen 1: Home / Dashboard (Hero Screen)
 // ============================================================================
 
+const SIM_DEFAULT_LABELS = {
+  yes5g: "YES 5G",
+  eastel: "Eastel",
+  xox: "XOX",
+  auto: "Auto"
+};
+
+function getSimDisplayLabel(prof, id) {
+  const custom = prof?.labels?.sim?.[id];
+  if (typeof custom === "string" && custom.trim()) return custom.trim();
+  return SIM_DEFAULT_LABELS[id] || prof?.detected_spn || id || "Auto";
+}
+
+function getVpnDisplayLabel(prof, id, fallback = "") {
+  if (!id || id === "off") return "Direct (VPN OFF)";
+  const custom = prof?.labels?.vpn?.[id];
+  if (typeof custom === "string" && custom.trim()) return custom.trim();
+  const nodes = Array.isArray(prof?.vpn_nodes) ? prof.vpn_nodes : [];
+  const found = nodes.find((n) => n.id === id);
+  if (found && found.label) return found.label;
+  return fallback || id;
+}
+
 function renderSimVpnSwitcherCard() {
   const disabled = !state.editMode ? "disabled" : "";
   const prof = state.simVpnProfile || {};
   const activeSimProf = prof.sim_profile || "auto";
+  const detectedSim = prof.detected_sim || "";
+  const detectedSpn = prof.detected_spn || "";
+  const detectedPlmn = prof.detected_plmn || "";
   const activeVpnNode = prof.vpn_enabled === false ? "off" : (prof.vpn_node || "off");
-  const activeVpnLabel = prof.vpn_label || (activeVpnNode === "off" ? "Direct (VPN OFF)" : activeVpnNode);
+  const activeVpnLabel = activeVpnNode === "off"
+    ? "Direct (VPN OFF)"
+    : getVpnDisplayLabel(prof, activeVpnNode, prof.vpn_label || activeVpnNode);
+  const winnerLabel = prof.balancer_winner
+    ? getVpnDisplayLabel(prof, prof.balancer_winner, prof.balancer_winner_label || prof.balancer_winner)
+    : (prof.balancer_winner_label || "");
   const switchBusy = Boolean(state.profileSwitchBusy);
   const discoveredNodes = Array.isArray(prof.vpn_nodes) ? prof.vpn_nodes : [];
 
   const simPresets = [
-    { id: "yes5g",  label: "YES 5G",  sub: "SA n78 · VPN ON" },
-    { id: "eastel", label: "Eastel",  sub: "5G NSA · Direct" },
-    { id: "xox",    label: "XOX",     sub: "5G NSA · Direct" },
-    { id: "auto",   label: "Auto",    sub: "All Bands · Direct" }
+    { id: "yes5g",  defaultLabel: "YES 5G",  label: getSimDisplayLabel(prof, "yes5g"),  sub: "SA n78 · VPN ON" },
+    { id: "eastel", defaultLabel: "Eastel",  label: getSimDisplayLabel(prof, "eastel"), sub: "5G NSA · Direct" },
+    { id: "xox",    defaultLabel: "XOX",     label: getSimDisplayLabel(prof, "xox"),    sub: "5G NSA · Direct" },
+    { id: "auto",   defaultLabel: "Auto",    label: getSimDisplayLabel(prof, "auto"),   sub: "All Bands · Direct" }
   ];
   const vpnPresets = [
-    ...discoveredNodes.map((n) => ({
-      id: n.id,
-      label: n.label || n.id,
-      sub: [n.group, (n.protocol || "proxy").toUpperCase()].filter(Boolean).join(" · ")
-    })),
-    { id: "off", label: "VPN OFF", sub: "Direct Carrier WAN" }
+    ...discoveredNodes.map((n) => {
+      const protoClean = String(n.protocol || "proxy").replace(/^_+/, "").toUpperCase();
+      const latStr = (n.health === "up" && Number.isFinite(Number(n.latency_ms)) && Number(n.latency_ms) > 0)
+        ? `${Math.round(Number(n.latency_ms))}ms`
+        : "";
+      const subParts = [n.group, protoClean, latStr].filter(Boolean);
+      const customLabel = getVpnDisplayLabel(prof, n.id, n.label || n.id);
+      return {
+        id: n.id,
+        label: customLabel,
+        defaultLabel: n.default_label || n.label || n.id,
+        sub: subParts.join(" · "),
+        health: n.health || "unknown",
+        isWinner: Boolean(n.is_winner),
+        isOff: false
+      };
+    }),
+    { id: "off", label: "VPN OFF", defaultLabel: "VPN OFF", sub: "Direct Carrier WAN", health: "neutral", isWinner: false, isOff: true }
   ];
+
+  const bandBit = prof.gtact ? `Band: <code class="mono">${escapeHtml(prof.gtact)}</code>` : "";
+  const activeSimDisplay = getSimDisplayLabel(prof, activeSimProf);
+  const simBit = detectedSpn || detectedPlmn
+    ? `SIM: <strong style="color:var(--text-primary);">${escapeHtml(activeSimDisplay)}</strong>${detectedPlmn ? ` (${escapeHtml(detectedPlmn)})` : ""}`
+    : "";
+  const line2Html = [bandBit, simBit].filter(Boolean).join(" · ");
+
+  const activeNodeObj = discoveredNodes.find((n) => n.id === activeVpnNode);
+  const isBalancerActive = Boolean(activeVpnNode !== "off" && activeNodeObj && activeNodeObj.protocol === "_balancing");
+  const modeBadgeOk = isBalancerActive || Boolean(prof.failover_active);
+  const modeBadgeLabel = isBalancerActive
+    ? "Auto-Balancer: ON (10s)"
+    : (prof.failover_active ? "Auto-Failover: ON (1m)" : "Manual Mode");
 
   return `
     <!-- 1-Click SIM & VPN Quick Switcher -->
     <article class="card" style="margin-bottom:14px;">
       <div class="card-accent-bar primary"></div>
       <div class="card-header flex-wrap gap-2">
-        <div class="card-title-wrap min-w-0">
+        <div class="card-title-wrap min-w-0" style="flex:1 1 220px;">
           <div class="card-icon primary">${ICONS.cellular}</div>
-          <div class="card-title-text min-w-0">
+          <div class="card-title-text min-w-0" style="flex:1 1 auto;">
             <h1 class="card-title">1-Click SIM &amp; VPN Switcher</h1>
-            <p class="card-subtitle">Active VPN: <strong style="color:var(--accent-cyan,#38bdf8);">${escapeHtml(activeVpnLabel)}</strong>${prof.gtact ? ` · <code class="mono">${escapeHtml(prof.gtact)}</code>` : ""}</p>
+            <div class="switcher-status-summary">
+              <div class="switcher-status-line" title="VPN: ${escapeHtml(activeVpnLabel)}${winnerLabel && activeVpnNode !== "off" ? ` → ${escapeHtml(winnerLabel)}` : ""}">VPN: <strong style="color:var(--accent-cyan,#38bdf8);">${escapeHtml(activeVpnLabel)}</strong>${winnerLabel && activeVpnNode !== "off" ? ` → <strong style="color:#22c55e;">${escapeHtml(winnerLabel)}</strong>` : ""}</div>
+              ${line2Html ? `<div class="switcher-status-line">${line2Html}</div>` : ""}
+            </div>
           </div>
         </div>
-        <span class="badge ${prof.failover_active ? "ok" : ""}" style="font-size:11px;">
-          ${prof.failover_active ? "Auto-Failover: ON (1m)" : "Manual Mode"}
+        <span class="badge ${modeBadgeOk ? "ok" : ""}" style="font-size:11px; flex-shrink:0;">
+          ${modeBadgeLabel}
         </span>
       </div>
 
       <div style="display:flex; flex-direction:column; gap:12px;">
         <div>
           <div class="rf-stat-label" style="margin-bottom:6px;">SIM Card Profile (Band Lock + Autopilot + VPN)</div>
-          <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(125px,1fr)); gap:8px;">
+          <div class="switcher-grid-sim">
             ${simPresets.map((p) => {
               const isAct = activeSimProf === p.id;
+              const isDetected = detectedSim !== "" && detectedSim === p.id;
               return `
-                <button class="btn ${isAct ? "btn-primary-net" : "btn-secondary"}" data-action="sim-profile-set" data-sim-profile="${p.id}"
-                  ${disabled} ${switchBusy ? "disabled" : ""}
-                  style="display:flex; flex-direction:column; align-items:flex-start; padding:9px 12px; gap:2px; text-align:left; opacity:${disabled ? "0.88" : "1"}; ${isAct ? "color:#FFFFFF; box-shadow:0 0 14px rgba(56,189,248,.35);" : "color:var(--text-primary);"}">
-                  <span style="font-weight:800; font-size:13px; color:inherit;">${isAct ? "● " : ""}${p.label}</span>
-                  <span style="font-size:11px; color:inherit; opacity:${isAct ? "0.92" : "0.78"};">${p.sub}</span>
-                </button>`;
+                <div class="switcher-card-wrap has-rename ${isAct ? "is-active" : ""}">
+                  <button class="btn switcher-card-btn ${isAct ? "btn-primary-net" : "btn-secondary"}" data-action="sim-profile-set" data-sim-profile="${p.id}"
+                    ${disabled} ${switchBusy ? "disabled" : ""}
+                    style="opacity:${disabled ? "0.88" : "1"}; ${isAct ? "color:#FFFFFF; box-shadow:0 0 14px rgba(56,189,248,.35);" : "color:var(--text-primary);"}">
+                    <span class="switcher-card-top">
+                      <span class="switcher-card-title" title="${escapeHtml(p.label)}">${isAct ? "● " : ""}${escapeHtml(p.label)}</span>
+                      ${isDetected ? `<span class="sim-auto-pill" title="Auto-detected SIM operator">Auto</span>` : ""}
+                    </span>
+                    <span class="switcher-card-bottom">
+                      <span class="switcher-card-sub" style="opacity:${isAct ? "0.92" : "0.78"};">${p.sub}</span>
+                    </span>
+                  </button>
+                  <button type="button" class="switcher-rename-btn" data-action="open-rename-label"
+                    data-rename-kind="sim" data-rename-id="${p.id}"
+                    data-rename-current="${escapeHtml(p.label)}" data-rename-default="${escapeHtml(p.defaultLabel)}"
+                    title="Rename ${escapeHtml(p.label)}" aria-label="Rename ${escapeHtml(p.label)}"
+                    style="color:${isAct ? "#FFFFFF" : "var(--text-secondary)"};">✏️</button>
+                </div>`;
             }).join("")}
           </div>
         </div>
 
         <div>
           <div class="rf-stat-label" style="margin-bottom:6px;">Passwall VPN Server Switcher</div>
-          <div style="display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:8px;">
+          <div class="switcher-grid-vpn">
             ${vpnPresets.map((v) => {
               const isAct = activeVpnNode === v.id;
               const cls = isAct ? (v.id === "off" ? "btn-danger-signal" : "btn-primary-net") : "btn-secondary";
+              let ledClass = "node-led-neutral";
+              let ledTitle = "Status unknown";
+              if (v.isOff) {
+                ledClass = "node-led-neutral";
+                ledTitle = activeVpnNode === "off" ? "VPN Disabled (Direct WAN)" : "VPN Active";
+              } else if (v.health === "up") {
+                ledClass = "node-led-up";
+                ledTitle = "Node live & reachable";
+              } else if (v.health === "down") {
+                ledClass = "node-led-down";
+                ledTitle = "Node down / unreachable";
+              }
               return `
-                <button class="btn ${cls}" data-action="vpn-node-set" data-vpn-node="${v.id}"
-                  ${disabled} ${switchBusy ? "disabled" : ""}
-                  style="display:flex; flex-direction:column; align-items:flex-start; padding:9px 12px; gap:2px; text-align:left; opacity:${disabled ? "0.88" : "1"}; ${isAct ? "color:#FFFFFF; box-shadow:0 0 14px rgba(56,189,248,.35);" : "color:var(--text-primary);"}">
-                  <span style="font-weight:800; font-size:13px; color:inherit;">${isAct ? "● " : ""}${v.label}</span>
-                  <span style="font-size:11px; color:inherit; opacity:${isAct ? "0.92" : "0.78"};">${v.sub}</span>
-                </button>`;
+                <div class="switcher-card-wrap ${v.isOff ? "" : "has-rename"} ${isAct ? "is-active" : ""}">
+                  <button class="btn switcher-card-btn ${cls}" data-action="vpn-node-set" data-vpn-node="${v.id}"
+                    ${disabled} ${switchBusy ? "disabled" : ""}
+                    style="opacity:${disabled ? "0.88" : "1"}; ${isAct ? "color:#FFFFFF; box-shadow:0 0 14px rgba(56,189,248,.35);" : "color:var(--text-primary);"}">
+                    <span class="switcher-card-top">
+                      <span class="node-led ${ledClass}" title="${ledTitle}" aria-label="${ledTitle}"></span>
+                      <span class="switcher-card-title" title="${escapeHtml(v.label)}">${escapeHtml(v.label)}</span>
+                    </span>
+                    <span class="switcher-card-bottom">
+                      <span class="switcher-card-sub" style="opacity:${isAct ? "0.92" : "0.78"};" title="${escapeHtml(v.sub)}">${escapeHtml(v.sub)}</span>
+                      ${v.isWinner ? `<span class="node-winner-pill" title="Currently winning leastPing node">ACTIVE</span>` : ""}
+                    </span>
+                  </button>
+                  ${v.isOff ? "" : `
+                    <button type="button" class="switcher-rename-btn" data-action="open-rename-label"
+                      data-rename-kind="vpn" data-rename-id="${escapeHtml(v.id)}"
+                      data-rename-current="${escapeHtml(v.label)}" data-rename-default="${escapeHtml(v.defaultLabel)}"
+                      title="Rename ${escapeHtml(v.label)}" aria-label="Rename ${escapeHtml(v.label)}"
+                      style="color:${isAct ? "#FFFFFF" : "var(--text-secondary)"};">✏️</button>
+                  `}
+                </div>`;
             }).join("")}
           </div>
         </div>
 
+        ${prof.passwall_installed !== false ? `
+        <div style="border-top:1px solid var(--border-subtle,rgba(148,163,184,.18)); padding-top:10px;">
+          <div class="rf-stat-label" style="margin-bottom:6px;">Quick Add VPN Link (Paste vless://, vmess://, trojan://, ss:// or Status URL)</div>
+          <div style="display:flex; flex-wrap:wrap; gap:8px; align-items:center;">
+            <input type="text" id="pw-quick-import-input" class="input"
+              placeholder="Paste vless://... or https://.../status/.../"
+              value="${escapeHtml(state.vpnImportDraft || "")}"
+              ${disabled} ${switchBusy ? "disabled" : ""}
+              style="flex:1 1 220px; min-height:40px; font-family:var(--font-mono,monospace); font-size:12px;"
+              oninput="window.__aw1000VpnImportDraft = this.value"/>
+            <button type="button" class="btn btn-primary-net" data-action="vpn-node-import" data-connect="1"
+              ${disabled} ${switchBusy ? "disabled" : ""}
+              style="min-height:40px; padding:8px 14px; color:#FFFFFF;">
+              + Add &amp; Connect
+            </button>
+            <button type="button" class="btn btn-secondary" data-action="vpn-node-import" data-connect="0"
+              ${disabled} ${switchBusy ? "disabled" : ""}
+              style="min-height:40px; padding:8px 12px; color:var(--text-primary);">
+              + Add Only
+            </button>
+          </div>
+        </div>` : ""}
+
         ${prof.failover_last ? `<div style="font-size:11px; color:var(--text-secondary); font-family:var(--font-mono,monospace); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">Last failover: ${escapeHtml(prof.failover_last)}</div>` : ""}
       </div>
     </article>`;
+}
+
+function renderHomeSimVpnBanner() {
+  const prof = state.simVpnProfile || {};
+  const simLabel = getSimDisplayLabel(prof, prof.sim_profile || "auto");
+  const activeVpnNode = prof.vpn_enabled === false ? "off" : (prof.vpn_node || "off");
+  const winnerLabel = prof.balancer_winner
+    ? getVpnDisplayLabel(prof, prof.balancer_winner, prof.balancer_winner_label || prof.balancer_winner)
+    : (prof.balancer_winner_label || "");
+  const vpnDisplay = activeVpnNode === "off"
+    ? "VPN OFF"
+    : (winnerLabel || getVpnDisplayLabel(prof, activeVpnNode, prof.vpn_label || activeVpnNode));
+
+  let ledClass = "node-led-neutral";
+  if (activeVpnNode !== "off") {
+    const nodes = Array.isArray(prof.vpn_nodes) ? prof.vpn_nodes : [];
+    const activeObj = nodes.find((n) => n.id === (prof.balancer_winner || activeVpnNode)) || nodes.find((n) => n.id === activeVpnNode);
+    if (activeObj?.health === "down") ledClass = "node-led-down";
+    else if (activeObj?.health === "up" || winnerLabel) ledClass = "node-led-up";
+  }
+
+  return `
+    <button type="button" class="home-simvpn-banner" data-nav="cellular" aria-label="Open Cellular tab to switch SIM profile or VPN server">
+      <span class="home-simvpn-left">
+        <span class="node-led ${ledClass}"></span>
+        <span class="home-simvpn-text">
+          <strong>${escapeHtml(simLabel)}</strong>
+          <span class="home-simvpn-sep">·</span>
+          <span>VPN: <strong style="color:${activeVpnNode === "off" ? "var(--text-secondary)" : "var(--accent-cyan,#38bdf8)"};">${escapeHtml(vpnDisplay)}</strong></span>
+        </span>
+      </span>
+      <span class="home-simvpn-cta">Cellular →</span>
+    </button>`;
 }
 
 function renderHomeScreen() {
@@ -852,7 +1008,7 @@ function renderHomeScreen() {
   const pingDisplay = r.pingMs !== null && r.pingMs !== undefined ? `${r.pingMs}` : "—";
 
   return `
-    ${renderSimVpnSwitcherCard()}
+    ${renderHomeSimVpnBanner()}
     <section class="hero-card-wrap" style="--glow-duration: ${glowSec}s" aria-label="5G Signal and Live Throughput Hero">
       <div class="hero-card">
         ${renderSignalRingSvg(c)}
@@ -1901,7 +2057,7 @@ function renderSystemScreen() {
             ${ICONS.usb} Create Backup Now (sysupgrade -b)
           </button>
           <a class="btn btn-secondary" href="/cgi-bin/luci" target="_blank" rel="noopener">
-            Open LuCI Backups ↗
+            SkyOS Backup ↗
           </a>
         </div>
 
@@ -2441,6 +2597,53 @@ function renderRemoteScreen() {
 // Confirm Sheet Modal (Hard Rule #3) & Local CA HTTPS Trust Setup Modal
 // ============================================================================
 
+function renderRenameLabelModal() {
+  const m = state.renameModal;
+  if (!m) return "";
+  const kindLabel = m.kind === "sim" ? "SIM Profile" : "VPN Server";
+  return `
+    <div class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="renameModalTitle">
+      <div class="confirm-sheet" style="max-width:420px;">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:10px;">
+          <div style="display:flex; align-items:center; gap:12px;">
+            <div class="card-icon primary">✏️</div>
+            <div>
+              <h2 id="renameModalTitle" class="card-title">Rename ${kindLabel}</h2>
+              <p class="card-subtitle">ID: <code class="mono">${escapeHtml(m.id)}</code> · Default: ${escapeHtml(m.defaultLabel)}</p>
+            </div>
+          </div>
+          <button class="icon-btn" data-action="close-rename-modal" aria-label="Close">✕</button>
+        </div>
+
+        <p style="font-size:0.82rem; color:var(--text-secondary);">
+          Saved on the router (<code class="mono">/etc/aw1000_labels.json</code>) so all connected devices see the same display name.
+          Underlying routing, balancer, and SIM auto-detect IDs stay unchanged.
+        </p>
+
+        <div class="field">
+          <label>Display Name (max 40 chars)</label>
+          <input id="renameLabelField" class="input" type="text" maxlength="40"
+            placeholder="${escapeHtml(m.defaultLabel)}"
+            value="${escapeHtml(state.renameLabelInput || "")}"
+            data-input="renameLabelInput"/>
+        </div>
+
+        <div style="display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; margin-top:4px;">
+          <button type="button" class="btn btn-secondary" data-action="reset-rename-label" ${state.renameBusy ? "disabled" : ""}>
+            Reset Default
+          </button>
+          <div style="display:flex; gap:8px;">
+            <button type="button" class="btn btn-secondary" data-action="close-rename-modal" ${state.renameBusy ? "disabled" : ""}>Cancel</button>
+            <button type="button" class="btn btn-primary-net" data-action="submit-rename-label" ${state.renameBusy ? "disabled" : ""}>
+              ${state.renameBusy ? "Saving..." : "Save Name"}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  `;
+}
+
 function renderConfirmModal() {
   const m = state.confirmModal;
   if (!m) return "";
@@ -2881,6 +3084,7 @@ export function render() {
     ${renderTrustModal()}
     ${renderEndpointModal()}
     ${renderLoginModal()}
+    ${renderRenameLabelModal()}
 
     <div class="toast-stack" aria-live="polite">
       ${state.toasts.map((t) => `
@@ -3798,6 +4002,55 @@ function setupEvents() {
         pushToast(`Applied SIM profile: ${profile} (Mock Mode).`);
       }
       render();
+    } else if (action === "vpn-node-import") {
+      if (!state.editMode) {
+        pushToast("Unlock Edit Mode to import a VPN link.");
+        return;
+      }
+      const inp = document.getElementById("pw-quick-import-input");
+      const rawLink = ((inp && inp.value) || window.__aw1000VpnImportDraft || state.vpnImportDraft || "").trim();
+      if (!rawLink) {
+        pushToast("Paste a vless://, vmess://, trojan://, ss://, or status URL first.", "danger");
+        if (inp) inp.focus();
+        return;
+      }
+      const doConnect = actionEl.getAttribute("data-connect") !== "0";
+      state.vpnImportDraft = rawLink;
+      state.profileSwitchBusy = true;
+      render();
+      if (state.dataSource === "live") {
+        try {
+          const [res] = await ubusBatchCall([{
+            object: "aw1000",
+            method: "vpn_node_import",
+            args: { link: rawLink, connect: doConnect }
+          }], 20000);
+          state.profileSwitchBusy = false;
+          if (handleWriteAuthFailure(res, "vpn_node_import")) {
+            render();
+            return;
+          }
+          if (!res || res.code !== 0 || res.data?.ok === false) {
+            pushToast(`Import failed: ${res?.data?.error || res?.statusText || "Invalid link"}`, "danger");
+          } else {
+            state.vpnImportDraft = "";
+            window.__aw1000VpnImportDraft = "";
+            pushToast(doConnect
+              ? `Imported & connected: ${res.data?.label || res.data?.node}`
+              : `Imported VPN node: ${res.data?.label || res.data?.node}`);
+            setTimeout(() => refreshTabSpecificLive("cellular"), 1800);
+          }
+        } catch (err) {
+          state.profileSwitchBusy = false;
+          pushToast(`Import error: ${err?.message || "Router unreachable"}`, "danger");
+        }
+      } else {
+        state.profileSwitchBusy = false;
+        state.vpnImportDraft = "";
+        window.__aw1000VpnImportDraft = "";
+        pushToast("Imported VPN link (Mock Mode).");
+      }
+      render();
     } else if (action === "vpn-node-set") {
       if (!state.editMode) {
         pushToast("Unlock Edit Mode to switch VPN server.");
@@ -3839,6 +4092,94 @@ function setupEvents() {
         state.profileSwitchBusy = false;
         state.simVpnProfile = { ...(state.simVpnProfile || {}), vpn_enabled: node !== "off", vpn_node: node, vpn_label: node };
         pushToast(`VPN switched to: ${node} (Mock Mode).`);
+      }
+      render();
+    } else if (action === "open-rename-label") {
+      e.stopPropagation();
+      if (!state.editMode) {
+        pushToast("Unlock Edit Mode to rename labels.");
+        return;
+      }
+      const kind = actionEl.getAttribute("data-rename-kind") || "";
+      const id = actionEl.getAttribute("data-rename-id") || "";
+      const current = actionEl.getAttribute("data-rename-current") || "";
+      const defaultLabel = actionEl.getAttribute("data-rename-default") || id;
+      if (!kind || !id) return;
+      state.renameModal = { kind, id, defaultLabel };
+      state.renameLabelInput = current;
+      state.renameBusy = false;
+      render();
+      setTimeout(() => {
+        const inp = document.getElementById("renameLabelField");
+        if (inp) { inp.focus(); inp.select(); }
+      }, 20);
+    } else if (action === "close-rename-modal") {
+      state.renameModal = null;
+      state.renameLabelInput = "";
+      state.renameBusy = false;
+      render();
+    } else if (action === "submit-rename-label" || action === "reset-rename-label") {
+      const m = state.renameModal;
+      if (!m || state.renameBusy) return;
+      const nextLabel = action === "reset-rename-label"
+        ? ""
+        : String(state.renameLabelInput || "").trim().slice(0, 40);
+      state.renameBusy = true;
+      render();
+      if (state.dataSource === "live") {
+        try {
+          const [res] = await ubusBatchCall([{
+            object: "aw1000",
+            method: "label_set",
+            args: { kind: m.kind, id: m.id, label: nextLabel }
+          }], 10000);
+          state.renameBusy = false;
+          if (handleWriteAuthFailure(res, `label_set ${m.kind}:${m.id}`)) {
+            render();
+            return;
+          }
+          if (!res || res.code !== 0 || res.data?.ok === false) {
+            pushToast(`Rename error: ${res?.data?.error || res?.statusText || "Failed"}`, "danger");
+          } else {
+            const updatedLabels = res.data?.labels || {
+              sim: { ...(state.simVpnProfile?.labels?.sim || {}) },
+              vpn: { ...(state.simVpnProfile?.labels?.vpn || {}) }
+            };
+            const curProf = state.simVpnProfile || {};
+            const nextNodes = Array.isArray(curProf.vpn_nodes)
+              ? curProf.vpn_nodes.map((n) => (
+                  m.kind === "vpn" && n.id === m.id
+                    ? { ...n, label: nextLabel || n.default_label || n.id }
+                    : n
+                ))
+              : curProf.vpn_nodes;
+            state.simVpnProfile = {
+              ...curProf,
+              labels: updatedLabels,
+              vpn_nodes: nextNodes
+            };
+            state.renameModal = null;
+            state.renameLabelInput = "";
+            pushToast(nextLabel ? `Renamed to "${nextLabel}"` : `Reset "${m.defaultLabel}" to default`);
+            setTimeout(() => refreshTabSpecificLive("cellular"), 400);
+          }
+        } catch (err) {
+          state.renameBusy = false;
+          pushToast(`Rename error: ${err?.message || "Router unreachable"}`, "danger");
+        }
+      } else {
+        state.renameBusy = false;
+        const curProf = state.simVpnProfile || {};
+        const labels = {
+          sim: { ...(curProf.labels?.sim || {}) },
+          vpn: { ...(curProf.labels?.vpn || {}) }
+        };
+        if (nextLabel) labels[m.kind][m.id] = nextLabel;
+        else delete labels[m.kind][m.id];
+        state.simVpnProfile = { ...curProf, labels };
+        state.renameModal = null;
+        state.renameLabelInput = "";
+        pushToast(nextLabel ? `Renamed to "${nextLabel}" (Mock Mode)` : `Reset to default (Mock Mode)`);
       }
       render();
     } else if (action === "rf-autopilot-quick") {
@@ -4144,7 +4485,7 @@ function setupEvents() {
       if (btn) btn.disabled = !valid;
       return;
     }
-    if (key === "profileLanInput" || key === "profileVpnInput" || key === "loginUserInput" || key === "loginPassInput" || key === "smsComposeTo" || key === "smsComposeBody" || key === "ussdInput" || key === "opkgSearch") {
+    if (key === "profileLanInput" || key === "profileVpnInput" || key === "loginUserInput" || key === "loginPassInput" || key === "smsComposeTo" || key === "smsComposeBody" || key === "ussdInput" || key === "opkgSearch" || key === "renameLabelInput") {
       state[key] = e.target.value;
       return;
     }
@@ -4176,6 +4517,19 @@ function setupEvents() {
   });
 
   document.addEventListener("keydown", async (e) => {
+    if (e.key === "Escape" && state.renameModal && !state.renameBusy) {
+      e.preventDefault();
+      state.renameModal = null;
+      state.renameLabelInput = "";
+      render();
+      return;
+    }
+    if (e.key === "Enter" && e.target.getAttribute && e.target.getAttribute("data-input") === "renameLabelInput") {
+      e.preventDefault();
+      const saveBtn = document.querySelector('[data-action="submit-rename-label"]');
+      if (saveBtn && !saveBtn.disabled) saveBtn.click();
+      return;
+    }
     if (e.key === "Enter" && e.target.getAttribute && e.target.getAttribute("data-input") === "opkgSearch") {
       e.preventDefault();
       if (state.dataSource === "live") {
@@ -4665,8 +5019,22 @@ async function pollTick(forceExtended = false) {
     state.unreachableBanner = false;
     autoProbeTriggered = false;
 
+    const nowMs = Date.now();
+    if (!needExtended && (state.activeTab === "home" || state.activeTab === "cellular") && (nowMs - (state._lastProfilePollAt || 0) >= 15000)) {
+      state._lastProfilePollAt = nowMs;
+      ubusBatchCall([{ object: "aw1000", method: "profile_get" }], 8000)
+        .then(([pr]) => {
+          if (pr && pr.code === 0 && pr.data && pr.data.ok) {
+            state.simVpnProfile = pr.data;
+            if (!isAnyModalOpen() && !isFormFieldFocused()) render();
+          }
+        })
+        .catch(() => {});
+    }
+
     if (needExtended) {
       extendedLoadedOnce = true;
+      state._lastProfilePollAt = nowMs;
       ubusBatchCall([{ object: "aw1000", method: "profile_get" }], 8000)
         .then(([pr]) => {
           if (pr && pr.code === 0 && pr.data && pr.data.ok) {
