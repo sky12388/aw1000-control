@@ -145,7 +145,7 @@ case "$cmd" in
         emit_status "true" "NetBird disconnected"
         ;;
     tailscale-connect)
-        key="$2"
+        key=$(printf '%s' "$2" | sed 's/^[[:space:]]*//; s/[[:space:]]*$//; s/^--auth-key=//; s/^--authkey=//')
         accept_routes="${3:-0}"
         adv_exit="${4:-0}"
         if [ -z "$key" ]; then
@@ -160,11 +160,12 @@ case "$cmd" in
         [ -x /etc/init.d/tailscale ] && /etc/init.d/tailscale enable >/dev/null 2>&1
         [ -x /etc/init.d/tailscale ] && /etc/init.d/tailscale start >/dev/null 2>&1
         sleep 1
-        flags=""
+        flags="--reset --accept-dns=false"
         [ "$accept_routes" = "1" ] && flags="$flags --accept-routes"
         [ "$adv_exit" = "1" ] && flags="$flags --advertise-exit-node"
+        # Always invoke with argv[0]=tailscale (required for multicall binaries)
         # shellcheck disable=SC2086
-        out=$("$ts_bin" up --authkey="$key" $flags 2>&1)
+        out=$( (exec -a tailscale "$ts_bin" up --authkey="$key" $flags) 2>&1 || "$ts_bin" up --authkey="$key" $flags 2>&1 )
         rc=$?
         ensure_ssh_fw
         if [ "$rc" -eq 0 ]; then
@@ -176,7 +177,7 @@ case "$cmd" in
     tailscale-disconnect)
         ts_bin=$(find_tailscale 2>/dev/null || true)
         if [ -n "$ts_bin" ]; then
-            "$ts_bin" down >/dev/null 2>&1 || true
+            (exec -a tailscale "$ts_bin" down >/dev/null 2>&1) || "$ts_bin" down >/dev/null 2>&1 || true
         fi
         emit_status "true" "Tailscale disconnected"
         ;;
