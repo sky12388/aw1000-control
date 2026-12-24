@@ -807,6 +807,14 @@ function renderSimVpnSwitcherCard() {
     { id: "xox",    defaultLabel: "XOX",     label: getSimDisplayLabel(prof, "xox"),    sub: "5G NSA · Direct" },
     { id: "auto",   defaultLabel: "Auto",    label: getSimDisplayLabel(prof, "auto"),   sub: "All Bands · Direct" }
   ];
+  if (detectedSpn && !["yes5g", "eastel", "xox", "auto"].includes(String(detectedSim).toLowerCase())) {
+    simPresets.unshift({
+      id: detectedSim || "auto",
+      defaultLabel: detectedSpn,
+      label: detectedSpn,
+      sub: detectedPlmn ? `Auto-detected · ${detectedPlmn}` : "Auto-detected SIM"
+    });
+  }
   const vpnPresets = [
     ...discoveredNodes.map((n) => {
       const protoClean = String(n.protocol || "proxy").replace(/^_+/, "").toUpperCase();
