@@ -124,16 +124,22 @@ html[data-theme="light"] #rgb-theme-toggle{
 }
 
 /* ===================== NEON CARD BORDERS (both themes) ===================== */
-.cbi-map,.cbi-section,.ginfo-dashboard .cbi-section,.ginfo-page .cbi-section{
+.cbi-section,.ginfo-dashboard .cbi-section,.ginfo-page .cbi-section{
   position:relative;overflow:visible!important;border:1px solid transparent!important;border-radius:14px!important;
   box-shadow:0 12px 32px rgba(0,0,0,.32)!important;padding:16px!important;margin-bottom:16px!important;
 }
-.cbi-map::before,.cbi-section::before,.ginfo-dashboard .cbi-section::before,.ginfo-page .cbi-section::before{
+.cbi-section::before,.ginfo-dashboard .cbi-section::before,.ginfo-page .cbi-section::before{
   content:"";position:absolute;inset:-2px;border-radius:16px;padding:2px;
   background:linear-gradient(90deg,#ff2d6f,#ff9f1c,#ffe600,#7cff6b,#22d3ee,#a855f7,#ff2d6f);
   background-size:300% 100%;animation:rgbFlow 7s linear infinite;
   -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0);
   -webkit-mask-composite:xor;mask-composite:exclude;pointer-events:none;z-index:1;
+}
+#maincontent > .container > .cbi-map, .cbi-map{
+  border:none!important;box-shadow:none!important;padding:0!important;background:transparent!important;
+}
+#maincontent > .container > .cbi-map::before, .cbi-map::before{
+  display:none!important;content:none!important;
 }
 /* Do NOT set z-index on .cbi-map>* / .cbi-section>* — prevents trapping fixed modals */
 

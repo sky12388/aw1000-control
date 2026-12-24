@@ -4780,7 +4780,10 @@ function applyLiveTelemetry(tm, cl, st, mg, wg, bl, lg) {
   }
 
   if (st && typeof st === "object") {
-    if (st.op) state.cellular.operator = st.op;
+    if (st.op) {
+      const plmn = `${st.mcc || ""}${st.mnc || ""}`;
+      state.cellular.operator = (plmn === "502152" || /^ye(s)?$/i.test(String(st.op).trim())) ? "YES 5G" : st.op;
+    }
     if (st.mcc && st.mnc) state.cellular.plmn = `${st.mcc}${st.mnc}`;
     if (st.modem) state.cellular.modemModel = st.modem;
     if (st.fw || st.rev) state.cellular.modemFw = st.fw || st.rev;
