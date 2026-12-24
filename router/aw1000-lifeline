@@ -53,6 +53,17 @@ nb_status_json() {
         "$installed" "$running" "$enabled" "$connected" "$(json_escape "$ip")" "$peers" "$(json_escape "$mgmt")"
 }
 
+ts_cli() {
+    local ts_bin
+    ts_bin=$(find_tailscale 2>/dev/null || true)
+    [ -z "$ts_bin" ] && return 1
+    if [ -x /bin/bash ]; then
+        bash -c 'exec -a tailscale "$1" "${@:2}"' _ "$ts_bin" "$@"
+    else
+        sh -c 'exec -a tailscale "$1" "${@:2}"' _ "$ts_bin" "$@" 2>/dev/null || "$ts_bin" "$@"
+    fi
+}
+
 ts_status_json() {
     local installed=0 running=0 enabled=0 connected=0 ip="" state="Stopped" ts_bin=""
     ts_bin=$(find_tailscale 2>/dev/null || true)
@@ -61,12 +72,12 @@ ts_status_json() {
         pidof tailscaled >/dev/null 2>&1 && running=1
         ls /etc/rc.d/S*tailscale >/dev/null 2>&1 && enabled=1
         if [ "$running" = "1" ]; then
-            ip=$("$ts_bin" ip -4 2>/dev/null | head -n 1 | tr -d '\r\n')
+            ip=$(ts_cli ip -4 2>/dev/null | head -n 1 | tr -d '\r\n')
             if [ -n "$ip" ]; then
                 connected=1
                 state="Connected"
             else
-                state=$("$ts_bin" status --peers=false 2>/dev/null | head -n 1 | tr -d '\r\n')
+                state=$(ts_cli status --peers=false 2>/dev/null | head -n 1 | tr -d '\r\n')
                 [ -z "$state" ] && state="NeedsLogin"
             fi
         fi
@@ -165,7 +176,7 @@ case "$cmd" in
         [ "$adv_exit" = "1" ] && flags="$flags --advertise-exit-node"
         # Always invoke with argv[0]=tailscale (required for multicall binaries)
         # shellcheck disable=SC2086
-        out=$( (exec -a tailscale "$ts_bin" up --authkey="$key" $flags) 2>&1 || "$ts_bin" up --authkey="$key" $flags 2>&1 )
+        out=$(ts_cli up --authkey="$key" $flags 2>&1)
         rc=$?
         ensure_ssh_fw
         if [ "$rc" -eq 0 ]; then
@@ -175,10 +186,7 @@ case "$cmd" in
         fi
         ;;
     tailscale-disconnect)
-        ts_bin=$(find_tailscale 2>/dev/null || true)
-        if [ -n "$ts_bin" ]; then
-            (exec -a tailscale "$ts_bin" down >/dev/null 2>&1) || "$ts_bin" down >/dev/null 2>&1 || true
-        fi
+        ts_cli down >/dev/null 2>&1 || true
         emit_status "true" "Tailscale disconnected"
         ;;
     ssh-restart)
