@@ -38,18 +38,27 @@ local function run_helper(args)
 end
 
 local function get_session_id(body)
-    -- 1. Check Authorization: Bearer <sid>
+    local zero = "00000000000000000000000000000000"
+    -- 1. Check X-Sky-Session header
+    local xsid = os.getenv("HTTP_X_SKY_SESSION") or ""
+    xsid = xsid:match("^%s*([%w]+)%s*$")
+    if xsid and #xsid >= 8 and xsid ~= zero then return xsid end
+    -- 2. Check Authorization: Bearer <sid>
     local auth = os.getenv("HTTP_AUTHORIZATION") or ""
     local bearer = auth:match("[Bb]earer%s+([%w]+)")
-    if bearer and #bearer >= 8 then return bearer end
-    -- 2. Check sysauth cookie (LuCI / SkyOS)
+    if bearer and #bearer >= 8 and bearer ~= zero then return bearer end
+    -- 3. Check sysauth cookie (LuCI / SkyOS)
     local cookie = os.getenv("HTTP_COOKIE") or ""
     local sid = cookie:match("sysauth=([%w]+)") or cookie:match("sysauth_https=([%w]+)") or cookie:match("sysauth_http=([%w]+)")
-    if sid and #sid >= 8 then return sid end
-    -- 3. Check JSON body ubus_session / sid
+    if sid and #sid >= 8 and sid ~= zero then return sid end
+    -- 4. Check QUERY_STRING session / sid
+    local qs = os.getenv("QUERY_STRING") or ""
+    local qsid = qs:match("session=([%w]+)") or qs:match("ubus_session=([%w]+)") or qs:match("sid=([%w]+)")
+    if qsid and #qsid >= 8 and qsid ~= zero then return qsid end
+    -- 5. Check JSON body session / ubus_session / sid
     if type(body) == "table" then
-        local bsid = body.ubus_session or body.sid
-        if type(bsid) == "string" and bsid:match("^[%w]+$") and #bsid >= 8 then
+        local bsid = body.session or body.ubus_session or body.sid
+        if type(bsid) == "string" and bsid:match("^[%w]+$") and #bsid >= 8 and bsid ~= zero then
             return bsid
         end
     end
@@ -57,7 +66,7 @@ local function get_session_id(body)
 end
 
 local function is_authenticated(sid)
-    if not sid then return false end
+    if not sid or sid == "00000000000000000000000000000000" then return false end
     local conn = ubus_mod.connect()
     if not conn then return false end
     local res = conn:call("session", "get", { ubus_rpc_session = sid })

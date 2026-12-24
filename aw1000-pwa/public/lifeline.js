@@ -35,11 +35,15 @@
   function callApi(payload) {
     var hdrs = { 'Content-Type': 'application/json' };
     var sid = getSid();
-    if (sid) hdrs['Authorization'] = 'Bearer ' + sid;
-    return fetch(API, payload ? {
+    if (sid) {
+      hdrs['X-Sky-Session'] = sid;
+      hdrs['Authorization'] = 'Bearer ' + sid;
+    }
+    var url = (!payload && sid) ? (API + '?session=' + encodeURIComponent(sid)) : API;
+    return fetch(url, payload ? {
       method: 'POST', credentials: 'same-origin', headers: hdrs,
-      body: JSON.stringify(Object.assign({}, payload, sid ? { ubus_session: sid } : {}))
-    } : { credentials: 'same-origin' }).then(function (r) { return r.json(); });
+      body: JSON.stringify(Object.assign({}, payload, sid ? { session: sid, ubus_session: sid } : {}))
+    } : { credentials: 'same-origin', headers: hdrs }).then(function (r) { return r.json(); });
   }
 
   function setMsg(msg, ok) {

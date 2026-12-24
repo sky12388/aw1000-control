@@ -111,6 +111,16 @@
 <script>
 (function(){
   var API = '/cgi-bin/sky-lifeline';
+  var SKY_SID = '<%=luci.dispatcher.context.authsession or ""%>' || (window.L && L.env && L.env.sessionid) || '';
+  function getHeaders(isPost){
+    var h = {};
+    if (isPost) h['Content-Type'] = 'application/json';
+    if (SKY_SID) {
+      h['X-Sky-Session'] = SKY_SID;
+      h['Authorization'] = 'Bearer ' + SKY_SID;
+    }
+    return h;
+  }
   function toast(msg, ok){
     var el = document.getElementById('ll-toast');
     el.textContent = msg;
@@ -159,15 +169,17 @@
     window.llAction({ action: 'guardian_toggle', enabled: !window._wgEnabled });
   };
   window.llRefresh = function(){
-    fetch(API, { credentials: 'same-origin' }).then(function(r){ return r.json(); }).then(render).catch(function(){ toast('Failed to read status', false); });
+    var url = SKY_SID ? (API + '?session=' + encodeURIComponent(SKY_SID)) : API;
+    fetch(url, { credentials: 'same-origin', headers: getHeaders(false) }).then(function(r){ return r.json(); }).then(render).catch(function(){ toast('Failed to read status', false); });
   };
   window.llAction = function(payload){
     toast('Working…', true);
+    var body = Object.assign({}, payload, SKY_SID ? { session: SKY_SID, ubus_session: SKY_SID } : {});
     fetch(API, {
       method: 'POST',
       credentials: 'same-origin',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
+      headers: getHeaders(true),
+      body: JSON.stringify(body)
     }).then(function(r){ return r.json(); }).then(function(d){
       render(d);
       toast(d.message || (d.ok ? 'Done' : 'Error'), d.ok);
