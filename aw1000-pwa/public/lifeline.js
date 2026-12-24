@@ -7,7 +7,6 @@
     var s = document.createElement('style');
     s.id = 'll-pwa-css';
     s.textContent =
-      '#ll-fab{position:fixed;right:16px;bottom:78px;z-index:9990;border:none;border-radius:999px;padding:10px 14px;font-weight:700;font-size:12px;color:#fff;background:linear-gradient(135deg,#0ea5e9,#6366f1);box-shadow:0 8px 24px rgba(14,165,233,.4);cursor:pointer}' +
       '#ll-modal{position:fixed;inset:0;z-index:9998;background:rgba(2,6,23,.82);backdrop-filter:blur(6px);display:none;align-items:center;justify-content:center;padding:14px}' +
       '#ll-modal.open{display:flex}' +
       '.ll-pbox{width:100%;max-width:520px;max-height:90vh;overflow:auto;background:#0f172a;border:1px solid rgba(56,189,248,.35);border-radius:16px;padding:16px;color:#f8fafc;box-shadow:0 20px 50px rgba(0,0,0,.55)}' +
@@ -80,12 +79,8 @@
   }
 
   function mount() {
-    if (document.getElementById('ll-fab')) return;
+    if (document.getElementById('ll-modal')) return;
     injectStyles();
-    var fab = document.createElement('button');
-    fab.id = 'll-fab';
-    fab.type = 'button';
-    fab.textContent = 'Lifeline';
     var modal = document.createElement('div');
     modal.id = 'll-modal';
     modal.innerHTML =
@@ -113,7 +108,6 @@
       '<div class="ll-pbtns" style="margin-bottom:8px"><button id="ll-p-wgt" class="ll-pbtn sec" type="button">Toggle</button><button id="ll-p-wgr" class="ll-pbtn pri" type="button">Refresh 5G Now</button></div>' +
       '<pre id="ll-p-wgl" style="margin:0;max-height:90px;overflow:auto;background:#0b1120;color:#94a3b8;border:1px solid rgba(148,163,184,.2);border-radius:8px;padding:6px;font-size:10px;white-space:pre-wrap">No events yet</pre></div>' +
       '<div id="ll-ptoast"></div></div>';
-    document.body.appendChild(fab);
     document.body.appendChild(modal);
 
     function refresh() { callApi(null).then(render).catch(function () { setMsg('Failed to load status', false); }); }
@@ -122,7 +116,7 @@
       callApi(payload).then(function (d) { render(d); setMsg(d.message || (d.ok ? 'Done' : 'Error'), d.ok); })
         .catch(function () { setMsg('Request failed', false); });
     }
-    fab.onclick = function () { modal.classList.add('open'); refresh(); };
+    window.openLifelineModal = function () { modal.classList.add('open'); refresh(); };
     document.getElementById('ll-pclose').onclick = function () { modal.classList.remove('open'); };
     modal.onclick = function (e) { if (e.target === modal) modal.classList.remove('open'); };
     document.getElementById('ll-p-nbc').onclick = function () {

@@ -3054,6 +3054,9 @@ export function render() {
               <span>${state.editMode ? "Edit Mode Unlocked" : "Read-Only Mode"}</span>
             </button>
 
+            <a class="icon-btn" href="/cgi-bin/luci/" style="text-decoration:none;" aria-label="Back to SkyOS">
+              <span>&larr; SkyOS</span>
+            </a>
             <button class="icon-btn" data-action="toggle-theme" aria-label="Toggle Light/Dark theme">
               ${state.theme === "light" ? ICONS.moon : ICONS.sun}
               <span>${state.theme === "light" ? "Dark" : "Light"}</span>
