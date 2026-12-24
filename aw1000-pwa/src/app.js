@@ -3156,6 +3156,10 @@ function setupEvents() {
 
     if (action === "toggle-theme") {
       state.theme = state.theme === "light" ? "dark" : "light";
+      try {
+        localStorage.setItem("rgb-theme", state.theme);
+        localStorage.setItem("aw1000-theme", state.theme);
+      } catch (_) {}
       render();
     } else if (action === "toggle-beeper") {
       toggleBeeper();

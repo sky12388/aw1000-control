@@ -370,7 +370,7 @@ export function getMockSnapshot(conn) {
       { name: "curl", version: "7.66.0-3", installed: true, desc: "A client-side URL transfer utility" },
       { name: "htop", version: "2.2.0-4", installed: false, desc: "Interactive process viewer for Linux" },
       { name: "iperf3", version: "3.7-1", installed: false, desc: "Internet Protocol bandwidth measuring tool" },
-      { name: "luci-app-3ginfo-lite", version: "1.0.75", installed: true, desc: "LuCI support for 3ginfo-lite cellular status" },
+      { name: "luci-app-3ginfo-lite", version: "1.0.75", installed: true, desc: "SkyOS Router Admin support for 3ginfo-lite cellular status" },
       { name: "nano", version: "5.2-1", installed: false, desc: "Small and friendly text editor" }
     ]
   };
@@ -514,7 +514,7 @@ export function createInitialState() {
   const savedEndpoints = loadSavedEndpoints(activeHost);
 
   return {
-    theme: "light",
+    theme: (typeof localStorage !== "undefined" && (localStorage.getItem("rgb-theme") || localStorage.getItem("aw1000-theme"))) === "light" ? "light" : "dark",
     activeTab: "home",
     editMode: false,               // Hard Rule #5: Strictly Read-only by default
     dataSource: initialSource,     // "live" | "mock"
