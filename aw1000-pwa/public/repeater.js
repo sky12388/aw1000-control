@@ -99,16 +99,15 @@
       pill.onclick = function () {
         var el = document.getElementById('wwan-repeater-card');
         if (el) {
+          el.style.display = 'block';
           el.scrollIntoView({ behavior: 'smooth', block: 'start' });
         } else {
-          var wifiBtn = Array.prototype.find.call(document.querySelectorAll('button,a,[role="tab"]'), function (b) {
-            return /wi-?fi/i.test((b.textContent || '').trim());
-          });
-          if (wifiBtn) wifiBtn.click();
-          setTimeout(function () {
-            var c = document.getElementById('wwan-repeater-card');
-            if (c) c.scrollIntoView({ behavior: 'smooth', block: 'start' });
-          }, 200);
+          renderCard(true);
+          var c = document.getElementById('wwan-repeater-card');
+          if (c) {
+            c.style.display = 'block';
+            c.scrollIntoView({ behavior: 'smooth', block: 'start' });
+          }
         }
       };
       host.appendChild(pill);
@@ -137,7 +136,7 @@
     });
   }
 
-  function renderCard() {
+  function renderCard(forceShow) {
     ensureStyles();
     var card = document.getElementById('wwan-repeater-card');
     if (!card) {
@@ -146,7 +145,10 @@
       card = document.createElement('section');
       card.id = 'wwan-repeater-card';
       card.className = 'wwan-card';
+      card.style.display = forceShow ? 'block' : 'none';
       host.appendChild(card);
+    } else if (forceShow) {
+      card.style.display = 'block';
     }
     var s = state.status || {};
     var isWwan = s.mode === 'wwan';
@@ -261,13 +263,23 @@
     });
 
     var backHomeBtn = document.getElementById('wwan-back-home-btn');
-    if (backHomeBtn) backHomeBtn.onclick = function () {
+    if (backHomeBtn) backHomeBtn.onclick = function (ev) {
+      if (ev && ev.preventDefault) ev.preventDefault();
+      if (ev && ev.stopPropagation) ev.stopPropagation();
       stopPoll();
+      var c = document.getElementById('wwan-repeater-card');
+      if (c) c.style.display = 'none';
+      var appEl = document.getElementById('app');
+      if (appEl) appEl.style.display = '';
+      Array.prototype.forEach.call(document.querySelectorAll('nav, .bottom-nav, .tab-bar, [role="tablist"]'), function (n) {
+        n.style.display = '';
+        n.style.visibility = 'visible';
+      });
       var homeBtn = Array.prototype.find.call(document.querySelectorAll('nav button, .bottom-nav button, [role="tab"], button, a'), function (b) {
         return /^home$/i.test((b.textContent || '').trim());
       });
       if (homeBtn) homeBtn.click();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      try { window.scrollTo({ top: 0, behavior: 'smooth' }); } catch (e) { window.scrollTo(0, 0); }
     };
 
     var scanBtn = document.getElementById('wwan-scan-btn');
