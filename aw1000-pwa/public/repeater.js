@@ -62,6 +62,7 @@
       '.wwan-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;cursor:pointer;border:1px solid rgba(34,211,238,.45);background:rgba(15,23,42,.85);color:#e2e8f0;margin-left:8px;vertical-align:middle}',
       '.wwan-pill.is-wwan{border-color:#22d3ee;color:#67e8f9;background:rgba(8,145,178,.22)}',
       '.wwan-pill.is-5g{border-color:rgba(16,185,129,.5);color:#6ee7b7;background:rgba(16,185,129,.12)}',
+      '.wwan-pill.is-skyos{border-color:rgba(168,85,247,.55);color:#e9d5ff;background:rgba(107,33,168,.28);text-decoration:none}',
       '.wwan-card{margin:14px 0 88px;padding:14px;border-radius:14px;background:rgba(15,23,42,.82);border:1px solid rgba(148,163,184,.25);color:#e2e8f0}',
       '.wwan-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px}',
       '.wwan-title{font-size:15px;font-weight:700;color:#f8fafc}',
@@ -114,6 +115,16 @@
     }
     pill.className = 'wwan-pill ' + (isWwan ? 'is-wwan' : 'is-5g');
     pill.textContent = isWwan ? '● Wi-Fi Repeater' : '● 5G SIM';
+
+    if (!document.getElementById('skyos-back-pill') && pill.parentNode) {
+      var skyBtn = document.createElement('a');
+      skyBtn.id = 'skyos-back-pill';
+      skyBtn.className = 'wwan-pill is-skyos';
+      skyBtn.href = '/cgi-bin/luci/';
+      skyBtn.textContent = '← SkyOS';
+      skyBtn.title = 'Switch back to SkyOS / LuCI Web UI';
+      pill.parentNode.appendChild(skyBtn);
+    }
   }
 
   function findCardHost() {
