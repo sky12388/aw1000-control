@@ -47,12 +47,13 @@
         <div class="eyebrow">OpenWrt · MT6890 · Fibocom FG360 · Developed by Skywalker</div>
         <h1>Supercharged 5G Control for Your <span class="text-rgb">AW1000 Ultra</span></h1>
         <p class="hero-desc">
-          A blazing-fast 53 KB Progressive Web App hosted directly on your router (<code class="mono">/app</code>),
+          A blazing-fast 76 KB Progressive Web App (<code class="mono">sw v49</code>) hosted directly on your router (<code class="mono">/app</code>),
           a 645 KB native Android companion APK, and our 100% standalone native
           <strong>SkyOS / SkywalkerRGB Web UI</strong> (<code class="mono">luci-theme-skywalker-rgb</code>) that completely
-          replaces stock Bootstrap with floating draggable modals. Monitor 5G/LTE Carrier Aggregation, align antennas by ear,
+          replaces stock Bootstrap with floating draggable modals. Monitor 5G/LTE Carrier Aggregation with unified 10-bar multi-color signal telemetry, align antennas by ear,
+          connect upstream via the Wi-Fi Repeater Wizard (<code class="mono">&larr; Back</code> nav), recover automatically with <strong>Smart Congestion &amp; Dead-Link Auto-Recovery Guardian</strong> (<code class="mono">aw1000-wan-guardian</code>), launch the <strong>1-Tap Remote Lifeline</strong> (NetBird + Tailscale + SSH),
           switch SIM profiles &amp; Passwall VPN nodes in 1 click, lock 5G/4G bands &amp; PCI cells, run 15 front-panel LED FX
-          modes &amp; band-safe RF Auto-Pilot, and manage services, packages, TTL, IMEI, Wi-Fi, SMS, and NetBird — locally on LAN or remotely over VPN.
+          modes &amp; band-safe RF Auto-Pilot, and manage services, packages, TTL, IMEI, Wi-Fi, and SMS — locally on LAN or remotely over VPN.
         </p>
         <div class="hero-actions">
           <a class="btn btn-green" href="https://github.com/sky12388/aw1000-control/releases/download/v1.0.14/AW1000-Control-v1.0.14.apk">
@@ -65,7 +66,7 @@
         <div class="hero-stats">
           <span><strong>SkyOS</strong> (SkywalkerRGB)</span>
           <span>·</span>
-          <span><strong>53.4 KB</strong> gzipped PWA</span>
+          <span><strong>76.1 KB</strong> gzipped PWA (<code class="mono">v49</code>)</span>
           <span>·</span>
           <span><strong>1-Click</strong> SIM &amp; VPN Switcher</span>
           <span>·</span>
@@ -125,8 +126,8 @@
       <div class="grid-3">
         <article class="card">
           <div class="card-top-bar signal"></div>
-          <h3>10-Tier Signal Meter + Beeper</h3>
-          <p>Instant 10%–100% phone-style vertical signal bars paired with Web Audio pitch/cadence beeps &amp; haptic pulses for hands-free antenna alignment.</p>
+          <h3>Unified 10-Bar Signal + Beeper</h3>
+          <p>Unified 10-bar multi-color (rainbow) signal telemetry from 10%–100% paired with Web Audio pitch/cadence beeps &amp; haptic pulses for hands-free antenna alignment.</p>
         </article>
         <article class="card">
           <div class="card-top-bar net"></div>
@@ -150,8 +151,8 @@
         </article>
         <article class="card">
           <div class="card-top-bar signal"></div>
-          <h3>Read-Only Guard &amp; Lifeline Lock</h3>
-          <p>Read-only by default. Write actions require rpcd login + Edit Mode Unlock, while <code class="mono">dropbear</code> SSH :22 and core packages stay strictly protected under Lifeline Guard.</p>
+          <h3>1-Tap Remote Lifeline &amp; Guardian</h3>
+          <p>Floating <strong>1-Tap Remote Lifeline</strong> wizard for NetBird, Tailscale &amp; Dropbear SSH, paired with <strong>Smart Congestion &amp; Dead-Link Auto-Recovery Guardian</strong> (<code class="mono">aw1000-wan-guardian</code>) and the <strong>Wi-Fi Repeater Wizard</strong> with <code class="mono">&larr; Back</code> navigation.</p>
         </article>
       </div>
     </section>
@@ -200,7 +201,7 @@
           <span class="badge" style="width:fit-content;margin-bottom:6px;">/rom Hard-Reset Ready · Universal 1-Click Switcher</span>
           <h3>Survives <code class="mono">firstboot</code> + Universal 1-Click SIM &amp; VPN Switcher</h3>
           <p>
-            <strong>Universal 1-Click SIM &amp; VPN Switcher (<code class="mono">/app</code> PWA <code class="mono">v41</code>):</strong>
+            <strong>Universal 1-Click SIM &amp; VPN Switcher (<code class="mono">/app</code> PWA <code class="mono">v49</code>):</strong>
             Switch carrier profiles (<code class="mono">YES 5G</code> SA n78, <code class="mono">Eastel</code>, <code class="mono">XOX</code>,
             <code class="mono">Auto</code>) and auto-discovered PassWall VPN nodes in 1 tap from your browser or Android APK —
             with zero hardcoded personal servers so it works cleanly on any AW1000 worldwide.

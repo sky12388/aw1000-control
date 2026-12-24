@@ -62,7 +62,7 @@
       '.wwan-pill{display:inline-flex;align-items:center;gap:6px;padding:4px 10px;border-radius:999px;font-size:11px;font-weight:700;cursor:pointer;border:1px solid rgba(34,211,238,.45);background:rgba(15,23,42,.85);color:#e2e8f0;margin-left:8px;vertical-align:middle}',
       '.wwan-pill.is-wwan{border-color:#22d3ee;color:#67e8f9;background:rgba(8,145,178,.22)}',
       '.wwan-pill.is-5g{border-color:rgba(16,185,129,.5);color:#6ee7b7;background:rgba(16,185,129,.12)}',
-      '.wwan-card{margin:14px 0;padding:14px;border-radius:14px;background:rgba(15,23,42,.82);border:1px solid rgba(148,163,184,.25);color:#e2e8f0}',
+      '.wwan-card{margin:14px 0 88px;padding:14px;border-radius:14px;background:rgba(15,23,42,.82);border:1px solid rgba(148,163,184,.25);color:#e2e8f0}',
       '.wwan-head{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px}',
       '.wwan-title{font-size:15px;font-weight:700;color:#f8fafc}',
       '.wwan-steps{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}',
@@ -152,7 +152,10 @@
     var isWwan = s.mode === 'wwan';
     var html = '';
     html += '<div class="wwan-head">';
+    html += '<div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">';
+    html += '<button type="button" class="wwan-btn secondary" id="wwan-back-home-btn" aria-label="Back to Home">&larr; Back</button>';
     html += '<div class="wwan-title">Wi-Fi Repeater (WWAN)</div>';
+    html += '</div>';
     if (s.profile_saved) {
       html += '<button class="wwan-btn" id="wwan-toggle-btn" ' + (state.busy ? 'disabled' : '') + '>';
       html += isWwan ? 'Switch to 5G SIM Mode' : 'Switch to Wi-Fi Repeater (' + esc(s.saved_ssid) + ')';
@@ -256,6 +259,16 @@
         renderCard();
       };
     });
+
+    var backHomeBtn = document.getElementById('wwan-back-home-btn');
+    if (backHomeBtn) backHomeBtn.onclick = function () {
+      stopPoll();
+      var homeBtn = Array.prototype.find.call(document.querySelectorAll('nav button, .bottom-nav button, [role="tab"], button, a'), function (b) {
+        return /^home$/i.test((b.textContent || '').trim());
+      });
+      if (homeBtn) homeBtn.click();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
 
     var scanBtn = document.getElementById('wwan-scan-btn');
     if (scanBtn) scanBtn.onclick = function () {
