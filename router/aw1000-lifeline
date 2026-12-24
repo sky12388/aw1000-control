@@ -6,17 +6,42 @@ json_escape() {
     printf '%s' "$1" | sed 's/\\/\\\\/g; s/"/\\"/g; s/	/\\t/g' | tr -d '\r\n'
 }
 
+PATH="/usr/sbin:/usr/bin:/sbin:/bin:/usr/local/sbin:/usr/local/bin:/opt/bin:/data/bin:/data/upper/usr/sbin:/data/upper/usr/bin"
+export PATH
+
+find_netbird() {
+    for p in /usr/sbin/netbird /usr/bin/netbird /usr/local/bin/netbird /opt/bin/netbird /data/bin/netbird /data/netbird/netbird /data/upper/usr/sbin/netbird /data/upper/usr/bin/netbird; do
+        if [ -x "$p" ]; then
+            printf '%s\n' "$p"
+            return 0
+        fi
+    done
+    command -v netbird 2>/dev/null || return 1
+}
+
+find_tailscale() {
+    for p in /usr/sbin/tailscale /usr/bin/tailscale /usr/local/bin/tailscale /opt/bin/tailscale /data/bin/tailscale /data/upper/usr/sbin/tailscale /data/upper/usr/bin/tailscale; do
+        if [ -x "$p" ]; then
+            printf '%s\n' "$p"
+            return 0
+        fi
+    done
+    command -v tailscale 2>/dev/null || return 1
+}
+
 nb_status_json() {
-    local installed=0 running=0 enabled=0 connected=0 ip="" peers=0 mgmt="https://api.netbird.io"
-    if [ -x /usr/sbin/netbird ] || [ -x /usr/bin/netbird ]; then
+    local installed=0 running=0 enabled=0 connected=0 ip="" peers=0 mgmt="https://api.netbird.io" nb_bin=""
+    nb_bin=$(find_netbird 2>/dev/null || true)
+    if [ -n "$nb_bin" ]; then
         installed=1
         pidof netbird >/dev/null 2>&1 && running=1
-        ls /etc/rc.d/S*netbird >/dev/null 2>&1 && enabled=1
+        { ls /etc/rc.d/S*netbird >/dev/null 2>&1 || [ -x /data/upper/etc/init.d/netbird ]; } && enabled=1
         if [ "$running" = "1" ]; then
             local out
-            out=$(netbird status 2>/dev/null || true)
+            out=$("$nb_bin" status 2>/dev/null || true)
             printf '%s\n' "$out" | grep -qi "Management: Connected" && connected=1
             ip=$(printf '%s\n' "$out" | awk '/NetBird IP:/{print $3; exit}' | cut -d/ -f1)
+            [ -z "$ip" ] && ip=$(ip -4 addr show wt0 2>/dev/null | awk '/inet /{print $2; exit}' | cut -d/ -f1)
             peers=$(printf '%s\n' "$out" | awk '/Peers count:/{print $3; exit}' | cut -d/ -f1)
             [ -z "$peers" ] && peers=0
             local m
@@ -29,18 +54,19 @@ nb_status_json() {
 }
 
 ts_status_json() {
-    local installed=0 running=0 enabled=0 connected=0 ip="" state="Stopped"
-    if [ -x /usr/sbin/tailscale ] || [ -x /usr/bin/tailscale ]; then
+    local installed=0 running=0 enabled=0 connected=0 ip="" state="Stopped" ts_bin=""
+    ts_bin=$(find_tailscale 2>/dev/null || true)
+    if [ -n "$ts_bin" ]; then
         installed=1
         pidof tailscaled >/dev/null 2>&1 && running=1
         ls /etc/rc.d/S*tailscale >/dev/null 2>&1 && enabled=1
         if [ "$running" = "1" ]; then
-            ip=$(tailscale ip -4 2>/dev/null | head -n 1 | tr -d '\r\n')
+            ip=$("$ts_bin" ip -4 2>/dev/null | head -n 1 | tr -d '\r\n')
             if [ -n "$ip" ]; then
                 connected=1
                 state="Connected"
             else
-                state=$(tailscale status --peers=false 2>/dev/null | head -n 1 | tr -d '\r\n')
+                state=$("$ts_bin" status --peers=false 2>/dev/null | head -n 1 | tr -d '\r\n')
                 [ -z "$state" ] && state="NeedsLogin"
             fi
         fi
@@ -92,14 +118,17 @@ case "$cmd" in
             emit_status "false" "NetBird setup key is required"
             exit 1
         fi
-        if [ ! -x /usr/sbin/netbird ] && [ ! -x /usr/bin/netbird ]; then
+        nb_bin=$(find_netbird 2>/dev/null || true)
+        if [ -z "$nb_bin" ]; then
             emit_status "false" "NetBird binary is not installed on this image"
             exit 1
         fi
-        [ -x /etc/init.d/netbird ] && /etc/init.d/netbird enable >/dev/null 2>&1
-        [ -x /etc/init.d/netbird ] && /etc/init.d/netbird start >/dev/null 2>&1
+        nb_init="/etc/init.d/netbird"
+        [ ! -x "$nb_init" ] && [ -x /data/upper/etc/init.d/netbird ] && nb_init="/data/upper/etc/init.d/netbird"
+        [ -x "$nb_init" ] && "$nb_init" enable >/dev/null 2>&1
+        [ -x "$nb_init" ] && "$nb_init" start >/dev/null 2>&1
         sleep 1
-        out=$(netbird up --setup-key "$key" --management-url "$mgmt" --disable-dns --disable-client-routes 2>&1)
+        out=$("$nb_bin" up --setup-key "$key" --management-url "$mgmt" --disable-dns --disable-client-routes 2>&1)
         rc=$?
         ensure_ssh_fw
         if [ "$rc" -eq 0 ]; then
@@ -109,8 +138,9 @@ case "$cmd" in
         fi
         ;;
     netbird-disconnect)
-        if [ -x /usr/sbin/netbird ] || [ -x /usr/bin/netbird ]; then
-            netbird down >/dev/null 2>&1 || true
+        nb_bin=$(find_netbird 2>/dev/null || true)
+        if [ -n "$nb_bin" ]; then
+            "$nb_bin" down >/dev/null 2>&1 || true
         fi
         emit_status "true" "NetBird disconnected"
         ;;
@@ -122,7 +152,8 @@ case "$cmd" in
             emit_status "false" "Tailscale auth key is required"
             exit 1
         fi
-        if [ ! -x /usr/sbin/tailscale ] && [ ! -x /usr/bin/tailscale ]; then
+        ts_bin=$(find_tailscale 2>/dev/null || true)
+        if [ -z "$ts_bin" ]; then
             emit_status "false" "Tailscale binary is not installed on this image"
             exit 1
         fi
@@ -133,7 +164,7 @@ case "$cmd" in
         [ "$accept_routes" = "1" ] && flags="$flags --accept-routes"
         [ "$adv_exit" = "1" ] && flags="$flags --advertise-exit-node"
         # shellcheck disable=SC2086
-        out=$(tailscale up --authkey="$key" $flags 2>&1)
+        out=$("$ts_bin" up --authkey="$key" $flags 2>&1)
         rc=$?
         ensure_ssh_fw
         if [ "$rc" -eq 0 ]; then
@@ -143,8 +174,9 @@ case "$cmd" in
         fi
         ;;
     tailscale-disconnect)
-        if [ -x /usr/sbin/tailscale ] || [ -x /usr/bin/tailscale ]; then
-            tailscale down >/dev/null 2>&1 || true
+        ts_bin=$(find_tailscale 2>/dev/null || true)
+        if [ -n "$ts_bin" ]; then
+            "$ts_bin" down >/dev/null 2>&1 || true
         fi
         emit_status "true" "Tailscale disconnected"
         ;;
