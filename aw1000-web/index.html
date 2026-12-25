@@ -47,14 +47,89 @@
         <div class="eyebrow">OpenWrt · MT6890 · Fibocom FG360 · Developed by Skywalker</div>
         <h1>Supercharged 5G Control for Your <span class="text-rgb">AW1000 Ultra</span></h1>
         <p class="hero-desc">
-          A blazing-fast 76 KB Progressive Web App (<code class="mono">sw v49</code>) hosted directly on your router (<code class="mono">/app</code>),
-          a 676 KB native Android companion APK, and our 100% standalone native
-          <strong>SkyOS / SkywalkerRGB Web UI</strong> (<code class="mono">luci-theme-skywalker-rgb</code>) that completely
-          replaces stock Bootstrap with floating draggable modals. Monitor 5G/LTE Carrier Aggregation with unified 10-bar multi-color signal telemetry, align antennas by ear,
-          connect upstream via the Wi-Fi Repeater Wizard (<code class="mono">&larr; Back</code> nav), recover automatically with <strong>Smart Congestion &amp; Dead-Link Auto-Recovery Guardian</strong> (<code class="mono">aw1000-wan-guardian</code>), launch the <strong>1-Tap Remote Lifeline</strong> (NetBird + Tailscale + SSH),
-          switch SIM profiles &amp; Passwall VPN nodes in 1 click, lock 5G/4G bands &amp; PCI cells, run 15 front-panel LED FX
-          modes &amp; band-safe RF Auto-Pilot, and manage services, packages, TTL, IMEI, Wi-Fi, and SMS — locally on LAN or remotely over VPN.
+          76 KB router PWA, 676 KB Android APK, and standalone SkyOS Web UI — built for zero-lag 5G control.
         </p>
+
+        <!-- Interactive Radio-Button Feature Selector -->
+        <div class="feature-selector" role="radiogroup" aria-label="SkyOS AW1000 Flagship Features">
+          <div class="feature-pills" id="featurePills">
+            <label class="feature-pill is-active">
+              <input type="radio" name="hero-feature" value="telemetry" checked>
+              <span class="radio-dot" aria-hidden="true"></span>
+              <span>10-Bar Colorful Signal Telemetry</span>
+            </label>
+            <label class="feature-pill">
+              <input type="radio" name="hero-feature" value="beeper">
+              <span class="radio-dot" aria-hidden="true"></span>
+              <span>Acoustic Signal Finder Beeper</span>
+            </label>
+            <label class="feature-pill">
+              <input type="radio" name="hero-feature" value="failover">
+              <span class="radio-dot" aria-hidden="true"></span>
+              <span>Smart Auto-Failover (5G SA / NSA / LTE / WLAN)</span>
+            </label>
+            <label class="feature-pill">
+              <input type="radio" name="hero-feature" value="repeater">
+              <span class="radio-dot" aria-hidden="true"></span>
+              <span>Wi-Fi Repeater Wizard</span>
+            </label>
+            <label class="feature-pill">
+              <input type="radio" name="hero-feature" value="guardian">
+              <span class="radio-dot" aria-hidden="true"></span>
+              <span>Auto-Recovery Guardian</span>
+            </label>
+            <label class="feature-pill">
+              <input type="radio" name="hero-feature" value="lifeline">
+              <span class="radio-dot" aria-hidden="true"></span>
+              <span>1-Tap Remote Lifeline (NetBird + Tailscale + SSH)</span>
+            </label>
+            <label class="feature-pill">
+              <input type="radio" name="hero-feature" value="bandlock">
+              <span class="radio-dot" aria-hidden="true"></span>
+              <span>5G/4G Band &amp; PCI Cell Lock</span>
+            </label>
+            <label class="feature-pill">
+              <input type="radio" name="hero-feature" value="ledfx">
+              <span class="radio-dot" aria-hidden="true"></span>
+              <span>15 Front-Panel LED FX Presets</span>
+            </label>
+            <label class="feature-pill">
+              <input type="radio" name="hero-feature" value="skywalkerrgb">
+              <span class="radio-dot" aria-hidden="true"></span>
+              <span>SkywalkerRGB Glassmorphism UX</span>
+            </label>
+            <label class="feature-pill">
+              <input type="radio" name="hero-feature" value="pwa">
+              <span class="radio-dot" aria-hidden="true"></span>
+              <span>76 KB Mobile PWA (/app)</span>
+            </label>
+            <label class="feature-pill">
+              <input type="radio" name="hero-feature" value="apk">
+              <span class="radio-dot" aria-hidden="true"></span>
+              <span>676 KB Native Android APK</span>
+            </label>
+            <label class="feature-pill">
+              <input type="radio" name="hero-feature" value="passwall">
+              <span class="radio-dot" aria-hidden="true"></span>
+              <span>1-Click PassWall 2 &amp; SIM Profile Switcher</span>
+            </label>
+            <label class="feature-pill">
+              <input type="radio" name="hero-feature" value="abslot">
+              <span class="radio-dot" aria-hidden="true"></span>
+              <span>Dual-Slot A/B Persistence</span>
+            </label>
+          </div>
+
+          <div class="feature-spotlight" id="featureSpotlight" aria-live="polite">
+            <div class="spotlight-top">
+              <strong id="spotlightTitle">10-Bar Colorful Signal Telemetry</strong>
+              <span class="spotlight-badge" id="spotlightBadge">RSRP + SINR · 1:1 LuCI Parity</span>
+            </div>
+            <p class="spotlight-benefit" id="spotlightBenefit">
+              Track 5G NR and LTE Carrier Aggregation in real time with unified 10-tier multi-color signal bars.
+            </p>
+          </div>
+        </div>
         <div class="hero-actions">
           <a class="btn btn-green" href="https://github.com/sky12388/aw1000-control/releases/download/v1.0.17/AW1000-Control-v1.0.17.apk">
             ↓ Download Android APK (676 KB)

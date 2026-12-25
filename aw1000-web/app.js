@@ -240,6 +240,102 @@
       btn.addEventListener("click", () => selectOsTab(btn.getAttribute("data-os")));
     });
 
+    // Interactive Hero Radio-Button Feature Selector
+    const featureData = {
+      telemetry: {
+        title: "10-Bar Colorful Signal Telemetry",
+        badge: "RSRP + SINR · 1:1 LuCI Parity",
+        benefit: "Track 5G NR and LTE Carrier Aggregation in real time with unified 10-tier multi-color signal bars."
+      },
+      beeper: {
+        title: "Acoustic Signal Finder Beeper",
+        badge: "Web Audio + Native Haptics",
+        benefit: "Aim your router or external antennas by ear with pitch-mapped audio feedback and vibration pulses."
+      },
+      failover: {
+        title: "Smart Auto-Failover (5G SA / NSA / LTE / WLAN)",
+        badge: "Multi-WAN · Zero-Drop",
+        benefit: "Seamlessly switch between 5G SA, 5G NSA, 4G LTE, and upstream Wi-Fi when a link degrades."
+      },
+      repeater: {
+        title: "Wi-Fi Repeater Wizard",
+        badge: "Upstream Scan · ← Back Nav",
+        benefit: "Bridge any nearby 2.4 GHz or 5 GHz hotspot as an upstream WAN in seconds with guided setup."
+      },
+      guardian: {
+        title: "Auto-Recovery Guardian",
+        badge: "aw1000-wan-guardian · 24/7",
+        benefit: "Automatically detects dead links, bufferbloat stalls, and modem hangs to self-heal without manual reboots."
+      },
+      lifeline: {
+        title: "1-Tap Remote Lifeline (NetBird + Tailscale + SSH)",
+        badge: "Zero-Touch Overlay VPN",
+        benefit: "Reach your router securely from anywhere over NetBird, Tailscale, or SSH with one tap."
+      },
+      bandlock: {
+        title: "5G/4G Band & PCI Cell Lock",
+        badge: "AT+GTACT · FG360 Direct",
+        benefit: "Pin your modem to the fastest 5G NR and LTE bands or lock onto a specific tower PCI cell."
+      },
+      ledfx: {
+        title: "15 Front-Panel LED FX Presets",
+        badge: "aw1000-led-fx · Live Sync",
+        benefit: "Customize the 6 front-panel LEDs with Knight Rider, Signal Bar, Traffic, Guardian, or Flight animations."
+      },
+      skywalkerrgb: {
+        title: "SkywalkerRGB Glassmorphism UX",
+        badge: "luci-theme-skywalker-rgb",
+        benefit: "Replaces stock OpenWrt Bootstrap with a sleek dark glassmorphic UI and floating draggable modals."
+      },
+      pwa: {
+        title: "76 KB Mobile PWA (/app)",
+        badge: "sw v49 · Offline-Ready",
+        benefit: "Instant-loading 76 KB Progressive Web App hosted directly on your router with zero cloud dependency."
+      },
+      apk: {
+        title: "676 KB Native Android APK",
+        badge: "Signed v2+v3 · LAN + VPN",
+        benefit: "Lightweight native Android companion with auto-discovery, SSL handling, and backup downloads."
+      },
+      passwall: {
+        title: "1-Click PassWall 2 & SIM Profile Switcher",
+        badge: "APN + Node · Instant Toggle",
+        benefit: "Swap carrier SIM profiles and PassWall 2 proxy nodes in a single click from the dashboard."
+      },
+      abslot: {
+        title: "Dual-Slot A/B Persistence",
+        badge: "/rom Baked · Hard-Reset Safe",
+        benefit: "Survives factory resets and firmware upgrades with dual-slot A/B squashfs persistence."
+      }
+    };
+
+    const featurePills = document.getElementById("featurePills");
+    const spotlightEl = document.getElementById("featureSpotlight");
+    const spotlightTitle = document.getElementById("spotlightTitle");
+    const spotlightBadge = document.getElementById("spotlightBadge");
+    const spotlightBenefit = document.getElementById("spotlightBenefit");
+
+    if (featurePills && spotlightEl && spotlightTitle && spotlightBadge && spotlightBenefit) {
+      featurePills.addEventListener("change", (e) => {
+        const input = e.target;
+        if (!input || input.name !== "hero-feature") return;
+        const item = featureData[input.value];
+        if (!item) return;
+
+        featurePills.querySelectorAll(".feature-pill").forEach((pill) => {
+          pill.classList.toggle("is-active", pill.contains(input));
+        });
+
+        spotlightEl.classList.add("is-updating");
+        setTimeout(() => {
+          spotlightTitle.textContent = item.title;
+          spotlightBadge.textContent = item.badge;
+          spotlightBenefit.textContent = item.benefit;
+          spotlightEl.classList.remove("is-updating");
+        }, 90);
+      });
+    }
+
     document.querySelectorAll("[data-copy-target]").forEach((btn) => {
       btn.addEventListener("click", async () => {
         const id = btn.getAttribute("data-copy-target");
