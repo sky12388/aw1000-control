@@ -306,6 +306,11 @@
         title: "Dual-Slot A/B Persistence",
         badge: "/rom Baked · Hard-Reset Safe",
         benefit: "Survives factory resets and firmware upgrades with dual-slot A/B squashfs persistence."
+      },
+      debloated: {
+        title: "Debloated & Snappy RootFS",
+        badge: "Zero Bloatware · Extra Free Space",
+        benefit: "Strips unused telco bloatware to reclaim extra flash and RAM headroom, delivering faster boot times and a noticeably snappier, zero-lag UI."
       }
     };
 
