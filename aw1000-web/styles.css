@@ -119,7 +119,17 @@ body {
   color: var(--text-primary);
 }
 
-@media (max-width: 700px) {
+@media (max-width: 768px) {
+  .nav-inner {
+    min-height: 60px;
+    padding: 8px 0;
+    gap: 10px;
+  }
+
+  .nav-links {
+    gap: 12px;
+  }
+
   .nav-links .hide-sm {
     display: none;
   }
@@ -185,6 +195,39 @@ body {
 @media (max-width: 920px) {
   .hero {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 768px) {
+  .hero > div:first-child,
+  .hero .feature-selector {
+    display: contents;
+  }
+
+  .hero .eyebrow,
+  .hero h1,
+  .hero .hero-desc {
+    order: 0;
+  }
+
+  .hero .rgb-frame {
+    order: 1;
+  }
+
+  .hero .feature-pills {
+    order: 2;
+  }
+
+  .hero .feature-spotlight {
+    order: 3;
+  }
+
+  .hero .hero-actions {
+    order: 4;
+  }
+
+  .hero .hero-stats {
+    order: 5;
   }
 }
 
