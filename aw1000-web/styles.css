@@ -287,9 +287,9 @@ body {
   align-items: center;
   justify-content: center;
   text-align: center;
-  padding: 13px 22px;
+  padding: 14px 20px;
   min-height: 48px;
-  border-radius: 14px;
+  border-radius: 12px;
   background: rgba(15, 23, 42, 0.72);
   border: 1px solid rgba(148, 163, 184, 0.24);
   color: var(--text-secondary);
@@ -310,10 +310,10 @@ body {
 }
 
 .feature-pill:not(.is-active):not(.active):hover {
-  background: rgba(245, 158, 11, 0.14);
+  background: rgba(245, 158, 11, 0.16);
   border-color: #f59e0b;
   color: #fef3c7;
-  box-shadow: 0 0 18px rgba(245, 158, 11, 0.32);
+  box-shadow: 0 6px 20px rgba(245, 158, 11, 0.25);
   transform: translateY(-2px);
 }
 
@@ -323,9 +323,9 @@ body {
 .feature-pill:has(input[type="radio"]:checked) {
   color: #042f2e;
   font-weight: 700;
-  background: linear-gradient(135deg, #10b981, #34d399);
+  background: linear-gradient(135deg, #10b981 0%, #34d399 100%);
   border-color: #6ee7b7;
-  box-shadow: 0 8px 24px rgba(16, 185, 129, 0.4);
+  box-shadow: 0 8px 24px rgba(16, 185, 129, 0.42);
 }
 
 .feature-spotlight {
