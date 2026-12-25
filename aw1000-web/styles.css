@@ -266,20 +266,22 @@ body {
   pointer-events: none;
 }
 
-.feature-pill:hover {
-  background: linear-gradient(135deg, rgba(16, 185, 129, 0.18), rgba(139, 92, 246, 0.22));
-  border-color: #34d399;
+.feature-pill:not(.is-active):hover {
+  background: linear-gradient(135deg, rgba(139, 92, 246, 0.22), rgba(59, 130, 246, 0.18));
+  border-color: #8b5cf6;
   color: #ffffff;
-  box-shadow: 0 0 18px rgba(52, 211, 153, 0.35);
+  box-shadow: 0 0 16px rgba(139, 92, 246, 0.32);
   transform: translateY(-2px);
 }
 
 .feature-pill.is-active,
+.feature-pill.active,
+.feature-pill[aria-checked="true"],
 .feature-pill:has(input[type="radio"]:checked) {
   color: #ffffff;
-  background: linear-gradient(135deg, rgba(99, 102, 241, 0.38), rgba(56, 189, 248, 0.26));
-  border-color: #818cf8;
-  box-shadow: 0 0 0 1px rgba(129, 140, 248, 0.6), 0 0 20px rgba(99, 102, 241, 0.38);
+  background: linear-gradient(135deg, rgba(16, 185, 129, 0.28), rgba(5, 150, 105, 0.22));
+  border-color: #10b981;
+  box-shadow: 0 0 20px rgba(16, 185, 129, 0.45);
 }
 
 .feature-spotlight {
