@@ -319,6 +319,209 @@
     const spotlightTitle = document.getElementById("spotlightTitle");
     const spotlightBadge = document.getElementById("spotlightBadge");
     const spotlightBenefit = document.getElementById("spotlightBenefit");
+    const telemetryView = document.getElementById("telemetryPreviewView");
+    const dynamicView = document.getElementById("dynamicPreviewView");
+
+    const previewTemplates = {
+      beeper: () => `
+        <div class="dyn-head">
+          <div><div class="dyn-kicker">Acoustic Alignment · Web Audio</div><div class="dyn-title">Signal Finder Beeper</div></div>
+          <span class="badge">880 Hz · -78 dBm</span>
+        </div>
+        <div class="sonar-bars">
+          <div class="sonar-bar" style="height:40%;animation-delay:0s"></div>
+          <div class="sonar-bar" style="height:68%;animation-delay:.12s"></div>
+          <div class="sonar-bar" style="height:92%;animation-delay:.24s"></div>
+          <div class="sonar-bar" style="height:78%;animation-delay:.36s"></div>
+          <div class="sonar-bar" style="height:55%;animation-delay:.48s"></div>
+          <div class="sonar-bar" style="height:86%;animation-delay:.6s"></div>
+        </div>
+        <div class="dyn-grid">
+          <div class="dyn-tile"><span>Pitch Mapping</span><strong>440 Hz → 1320 Hz</strong></div>
+          <div class="dyn-tile"><span>Haptic Pulse</span><strong>Enabled (Android)</strong></div>
+        </div>
+        <button type="button" class="btn btn-signal" id="dynBeepBtn" style="width:100%;justify-content:center;">🔊 Play Alignment Tone</button>
+      `,
+      failover: () => `
+        <div class="dyn-head">
+          <div><div class="dyn-kicker">Multi-WAN Engine</div><div class="dyn-title">Smart Auto-Failover</div></div>
+          <span class="badge">Active: 5G NSA</span>
+        </div>
+        <div class="dyn-pill-row" data-toggle-group>
+          <button type="button" class="dyn-chip is-on">5G SA</button>
+          <button type="button" class="dyn-chip">5G NSA</button>
+          <button type="button" class="dyn-chip">4G LTE</button>
+          <button type="button" class="dyn-chip">WLAN Repeater</button>
+        </div>
+        <div class="dyn-grid">
+          <div class="dyn-tile"><span>Failover Latency</span><strong>&lt; 1.2 s</strong></div>
+          <div class="dyn-tile"><span>Probe Target</span><strong>1.1.1.1 · 0% Loss</strong></div>
+        </div>
+      `,
+      repeater: () => `
+        <div class="dyn-head">
+          <div><div class="dyn-kicker">Upstream Bridge</div><div class="dyn-title">Wi-Fi Repeater Wizard</div></div>
+          <span class="badge">2.4 / 5 GHz</span>
+        </div>
+        <div class="dyn-grid">
+          <div class="dyn-tile"><span>Starlink-5G</span><strong>-54 dBm · WPA2</strong></div>
+          <div class="dyn-tile"><span>iPhone-Hotspot</span><strong>-61 dBm · WPA3</strong></div>
+        </div>
+        <div class="dyn-tile"><span>Navigation</span><strong>Guided Scan → Key → &larr; Back Safe</strong></div>
+      `,
+      guardian: () => `
+        <div class="dyn-head">
+          <div><div class="dyn-kicker">aw1000-wan-guardian</div><div class="dyn-title">Auto-Recovery Guardian</div></div>
+          <span class="badge">24/7 Armed</span>
+        </div>
+        <div class="dyn-grid">
+          <div class="dyn-tile"><span>Dead-Link Watch</span><strong>3× Hysteresis OK</strong></div>
+          <div class="dyn-tile"><span>Bufferbloat Guard</span><strong>Active (&gt;10 Mbps skip)</strong></div>
+          <div class="dyn-tile"><span>Last Heal</span><strong>02h 14m ago</strong></div>
+          <div class="dyn-tile"><span>Uptime</span><strong>99.98% Steady</strong></div>
+        </div>
+      `,
+      lifeline: () => `
+        <div class="dyn-head">
+          <div><div class="dyn-kicker">Zero-Touch Overlay</div><div class="dyn-title">1-Tap Remote Lifeline</div></div>
+          <span class="badge">3 Tunnels Ready</span>
+        </div>
+        <div class="dyn-pill-row" data-toggle-group>
+          <button type="button" class="dyn-chip is-on">NetBird · Connected</button>
+          <button type="button" class="dyn-chip is-on">Tailscale · Ready</button>
+          <button type="button" class="dyn-chip is-on">SSH :22 · Guarded</button>
+        </div>
+        <div class="dyn-tile"><span>Firewall Policy</span><strong>Lifeline Interfaces Never Touched</strong></div>
+      `,
+      bandlock: () => `
+        <div class="dyn-head">
+          <div><div class="dyn-kicker">FG360 AT+GTACT</div><div class="dyn-title">5G/4G Band &amp; PCI Lock</div></div>
+          <span class="badge">n78 + B28</span>
+        </div>
+        <div class="dyn-pill-row" data-toggle-multi>
+          <button type="button" class="dyn-chip is-on">n78 (3500)</button>
+          <button type="button" class="dyn-chip is-on">B28 (700)</button>
+          <button type="button" class="dyn-chip">B1 (2100)</button>
+          <button type="button" class="dyn-chip">B3 (1800)</button>
+        </div>
+        <div class="dyn-tile"><span>Locked PCI</span><strong>NR PCI 208 · LTE PCI 302</strong></div>
+      `,
+      ledfx: () => `
+        <div class="dyn-head">
+          <div><div class="dyn-kicker">aw1000-led-fx</div><div class="dyn-title">15 Front-Panel LED FX</div></div>
+          <span class="badge">6-LED Array</span>
+        </div>
+        <div class="dyn-led-bar" id="dynLedBar">
+          <div class="dyn-led green"></div><div class="dyn-led cyan"></div><div class="dyn-led green"></div>
+          <div class="dyn-led amber"></div><div class="dyn-led cyan"></div><div class="dyn-led red"></div>
+        </div>
+        <div class="dyn-pill-row" data-toggle-group>
+          <button type="button" class="dyn-chip is-on">Knight Rider</button>
+          <button type="button" class="dyn-chip">Signal Bar</button>
+          <button type="button" class="dyn-chip">Traffic</button>
+          <button type="button" class="dyn-chip">Flight</button>
+        </div>
+      `,
+      skywalkerrgb: () => `
+        <div class="dyn-head">
+          <div><div class="dyn-kicker">luci-theme-skywalker-rgb</div><div class="dyn-title">SkywalkerRGB Glass UX</div></div>
+          <span class="badge">Bootstrap Replaced</span>
+        </div>
+        <div class="dyn-grid">
+          <div class="dyn-tile"><span>Modals</span><strong>Floating &amp; Draggable</strong></div>
+          <div class="dyn-tile"><span>Backdrop</span><strong>Glassmorphism Blur</strong></div>
+        </div>
+        <div class="dyn-tile"><span>Startup Sort</span><strong>A–Z + Boot Priority + Live Search</strong></div>
+      `,
+      pwa: () => `
+        <div class="dyn-head">
+          <div><div class="dyn-kicker">Hosted on Router /app</div><div class="dyn-title">76 KB Mobile PWA</div></div>
+          <span class="badge">sw v49</span>
+        </div>
+        <div class="dyn-grid">
+          <div class="dyn-tile"><span>Bundle Size</span><strong>76.1 KB Gzipped</strong></div>
+          <div class="dyn-tile"><span>Transport</span><strong>Direct ubus JSON-RPC</strong></div>
+        </div>
+        <div class="dyn-tile"><span>Offline Cache</span><strong>Instant Load · Zero Cloud</strong></div>
+      `,
+      apk: () => `
+        <div class="dyn-head">
+          <div><div class="dyn-kicker">com.aw1000.control</div><div class="dyn-title">676 KB Android APK</div></div>
+          <span class="badge">Signed v2+v3</span>
+        </div>
+        <div class="dyn-grid">
+          <div class="dyn-tile"><span>Auto-Discovery</span><strong>LAN + NetBird Host</strong></div>
+          <div class="dyn-tile"><span>Backups</span><strong>Direct .tar.gz Save</strong></div>
+        </div>
+        <div class="dyn-tile"><span>Native Haptics</span><strong>Vibrator + Web Audio Sync</strong></div>
+      `,
+      passwall: () => `
+        <div class="dyn-head">
+          <div><div class="dyn-kicker">1-Click Switcher</div><div class="dyn-title">PassWall 2 &amp; SIM Profile</div></div>
+          <span class="badge">SIM1 Active</span>
+        </div>
+        <div class="dyn-pill-row" data-toggle-group>
+          <button type="button" class="dyn-chip is-on">SIM 1 · 5G</button>
+          <button type="button" class="dyn-chip">SIM 2 · Backup</button>
+          <button type="button" class="dyn-chip is-on">SG-Node-01</button>
+        </div>
+        <div class="dyn-tile"><span>Switch Time</span><strong>&lt; 2.0 s Instant Toggle</strong></div>
+      `,
+      abslot: () => `
+        <div class="dyn-head">
+          <div><div class="dyn-kicker">MT6890 Dual-Slot</div><div class="dyn-title">Dual-Slot A/B Persistence</div></div>
+          <span class="badge">/rom Baked</span>
+        </div>
+        <div class="dyn-grid">
+          <div class="dyn-tile"><span>Slot A (Active)</span><strong>SkyOS v1.0.17 · OK</strong></div>
+          <div class="dyn-tile"><span>Slot B (Standby)</span><strong>Verified Fallback</strong></div>
+        </div>
+        <div class="dyn-tile"><span>Factory Reset</span><strong>Survives Hard Reset Intact</strong></div>
+      `,
+      debloated: () => `
+        <div class="dyn-head">
+          <div><div class="dyn-kicker">SquashFS XZ Optimized</div><div class="dyn-title">Debloated &amp; Snappy RootFS</div></div>
+          <span class="badge">+49 MB Free</span>
+        </div>
+        <div class="dyn-tile">
+          <span>Stock RootFS: 114 MB → SkyOS Patched: 65 MB</span>
+          <div class="dyn-meter"><div class="dyn-meter-fill" style="width:57%"></div></div>
+        </div>
+        <div class="dyn-grid">
+          <div class="dyn-tile"><span>Space Reclaimed</span><strong>+49 MB Flash</strong></div>
+          <div class="dyn-tile"><span>UI Responsiveness</span><strong>Zero-Lag Boot</strong></div>
+        </div>
+      `
+    };
+
+    function renderPreviewStage(key) {
+      if (!telemetryView || !dynamicView) return;
+      if (key === "telemetry" || !previewTemplates[key]) {
+        dynamicView.style.display = "none";
+        telemetryView.style.display = "";
+        return;
+      }
+      telemetryView.style.display = "none";
+      dynamicView.style.display = "flex";
+      dynamicView.innerHTML = previewTemplates[key]();
+
+      const dynBeep = document.getElementById("dynBeepBtn");
+      if (dynBeep) {
+        dynBeep.addEventListener("click", () => {
+          const origBtn = document.getElementById("previewBeepBtn");
+          if (origBtn) origBtn.click();
+        });
+      }
+      dynamicView.querySelectorAll("[data-toggle-group] .dyn-chip").forEach((chip) => {
+        chip.addEventListener("click", () => {
+          chip.parentElement.querySelectorAll(".dyn-chip").forEach((c) => c.classList.remove("is-on"));
+          chip.classList.add("is-on");
+        });
+      });
+      dynamicView.querySelectorAll("[data-toggle-multi] .dyn-chip").forEach((chip) => {
+        chip.addEventListener("click", () => chip.classList.toggle("is-on"));
+      });
+    }
 
     if (featurePills && spotlightEl && spotlightTitle && spotlightBadge && spotlightBenefit) {
       featurePills.addEventListener("change", (e) => {
@@ -330,6 +533,8 @@
         featurePills.querySelectorAll(".feature-pill").forEach((pill) => {
           pill.classList.toggle("is-active", pill.contains(input));
         });
+
+        renderPreviewStage(input.value);
 
         spotlightEl.classList.add("is-updating");
         setTimeout(() => {

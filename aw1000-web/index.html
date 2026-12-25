@@ -140,45 +140,49 @@
         </div>
       </div>
 
-      <!-- Interactive 10-Tier Signal Bar Preview Card -->
+      <!-- Synchronized Live Preview Stage -->
       <div class="rgb-frame">
-        <div class="preview-card">
-          <div class="preview-head">
-            <div>
-              <span style="font-size:0.74rem;font-weight:800;color:#FF6B84;text-transform:uppercase;letter-spacing:0.06em;">
-                5G NR-NSA · n78 (100M) + B28 (20M)
-              </span>
-              <div id="previewPct" class="pct-big tabular" style="color:#00E676;">100%</div>
+        <div class="preview-card" id="previewStage">
+          <div id="telemetryPreviewView">
+            <div class="preview-head">
+              <div>
+                <span style="font-size:0.74rem;font-weight:800;color:#FF6B84;text-transform:uppercase;letter-spacing:0.06em;">
+                  5G NR-NSA · n78 (100M) + B28 (20M)
+                </span>
+                <div id="previewPct" class="pct-big tabular" style="color:#00E676;">100%</div>
+              </div>
+              <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;">
+                <span id="previewLabel" class="badge">Excellent Signal · Bar 10/10</span>
+                <button id="previewBeepBtn" class="btn btn-signal" style="min-height:34px;padding:4px 12px;font-size:0.76rem;">
+                  🔊 Test Alignment Beeper
+                </button>
+              </div>
             </div>
-            <div style="display:flex;flex-direction:column;align-items:flex-end;gap:6px;">
-              <span id="previewLabel" class="badge">Excellent Signal · Bar 10/10</span>
-              <button id="previewBeepBtn" class="btn btn-signal" style="min-height:34px;padding:4px 12px;font-size:0.76rem;">
-                🔊 Test Alignment Beeper
-              </button>
+
+            <div id="previewBars" class="bars-stage" aria-label="10-tier signal bar preview"></div>
+
+            <div class="mini-metrics tabular">
+              <div class="mini-stat">
+                <span>5G NR RSRP</span>
+                <strong id="previewRsrp">-78 dBm</strong>
+              </div>
+              <div class="mini-stat">
+                <span>5G NR SINR</span>
+                <strong id="previewSinr">30 dB</strong>
+              </div>
+              <div class="mini-stat">
+                <span>Tower Distance</span>
+                <strong id="previewDist">156 m (TA 4)</strong>
+              </div>
+            </div>
+
+            <div class="slider-row">
+              <span>Slide Signal Tier (10% → 100%):</span>
+              <input id="signalSlider" type="range" min="1" max="10" value="10" aria-label="Preview signal strength tier"/>
             </div>
           </div>
 
-          <div id="previewBars" class="bars-stage" aria-label="10-tier signal bar preview"></div>
-
-          <div class="mini-metrics tabular">
-            <div class="mini-stat">
-              <span>5G NR RSRP</span>
-              <strong id="previewRsrp">-78 dBm</strong>
-            </div>
-            <div class="mini-stat">
-              <span>5G NR SINR</span>
-              <strong id="previewSinr">30 dB</strong>
-            </div>
-            <div class="mini-stat">
-              <span>Tower Distance</span>
-              <strong id="previewDist">156 m (TA 4)</strong>
-            </div>
-          </div>
-
-          <div class="slider-row">
-            <span>Slide Signal Tier (10% → 100%):</span>
-            <input id="signalSlider" type="range" min="1" max="10" value="10" aria-label="Preview signal strength tier"/>
-          </div>
+          <div id="dynamicPreviewView" class="dynamic-preview" style="display:none;"></div>
         </div>
       </div>
     </section>
