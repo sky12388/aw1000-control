@@ -309,8 +309,8 @@
       },
       debloated: {
         title: "Debloated & Snappy RootFS",
-        badge: "Zero Bloatware · Extra Free Space",
-        benefit: "Strips unused telco bloatware to reclaim extra flash and RAM headroom, delivering faster boot times and a noticeably snappier, zero-lag UI."
+        badge: "RootFS 114 MB → 65 MB · +49 MB Free",
+        benefit: "Slimmed from 114 MB to 65 MB (+49 MB extra free space) by stripping telco bloatware for faster boots and a zero-lag UI."
       }
     };
 
