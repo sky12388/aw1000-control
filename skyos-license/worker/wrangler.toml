@@ -1,0 +1,10 @@
+name = "skyos-license-worker"
+main = "worker.js"
+compatibility_date = "2026-12-01"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "skyos-license"
+database_id = "5d85cac0-ae98-4d2e-9d58-b2cff10a58cf"
+
+# Set secret via: npx wrangler secret put SKYOS_HMAC_SECRET

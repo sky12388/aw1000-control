@@ -48,3 +48,5 @@ aw1000-release/SHA256SUMS.txt
 !router/aw1000-ethwan
 !router/aw1000-ethwan.initd
 *.squashfs
+!skyos-license/
+skyos-license/skyosd
