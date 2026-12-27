@@ -75,6 +75,16 @@
       '    <div style="display:flex;justify-content:space-between;font-size:0.75rem;color:#94a3b8;margin-bottom:4px;"><span>Live Signal &amp; SINR Sparkline (60 samples)</span><span style="color:#34d399;">● Live</span></div>' +
       '    <svg id="skyos-spark" viewBox="0 0 300 54" style="width:100%;height:54px;display:block;"></svg>' +
       '  </div>' +
+      '  <div id="skyos-radar-card" style="display:none;margin-top:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;">' +
+      '    <div style="background:rgba(2,6,23,0.55);padding:10px 12px;border-radius:12px;border:1px solid rgba(52,211,153,0.3);">' +
+      '      <div style="font-size:0.75rem;color:#94a3b8;">Current 4G LTE Strength</div>' +
+      '      <div id="skyos-radar-lte" style="font-size:0.9rem;font-weight:800;color:#34d399;margin-top:3px;">--</div>' +
+      '    </div>' +
+      '    <div style="background:rgba(2,6,23,0.55);padding:10px 12px;border-radius:12px;border:1px solid rgba(139,92,246,0.3);">' +
+      '      <div style="font-size:0.75rem;color:#94a3b8;">Best Nearby 5G NR Signal</div>' +
+      '      <div id="skyos-radar-nr" style="font-size:0.9rem;font-weight:800;color:#c4b5fd;margin-top:3px;">Scanning...</div>' +
+      '    </div>' +
+      '  </div>' +
       '</div>' +
       '<div style="background:rgba(15,23,42,0.78);border:1px solid rgba(148,163,184,0.22);border-radius:14px;padding:14px 18px;margin-bottom:14px;">' +
       '  <div style="font-size:0.9rem;font-weight:800;margin-bottom:10px;color:#f8fafc;">Smart RAT Priority &amp; Neighbor Towers</div>' +
@@ -96,9 +106,33 @@
     document.getElementById('uxBtnSimple').onclick = function () { setMode('simple'); };
     document.getElementById('uxBtnClassic').onclick = function () { setMode('classic'); };
     document.getElementById('skyos-scan-btn').onclick = function () {
+      runNrRadar();
       var d = document.getElementById('skyos-adv-drawer');
       if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
     };
+  }
+
+  function runNrRadar() {
+    var lteEl = document.getElementById('skyos-radar-lte');
+    var nrEl = document.getElementById('skyos-radar-nr');
+    if (nrEl) nrEl.textContent = 'Scanning 5G NR...';
+    fetch('/cgi-bin/sky-nr-scan', { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (lteEl && d.lte) {
+          lteEl.textContent = (d.lte.pct || '--') + '% · ' + (d.lte.rsrp || '--') + ' dBm · SINR ' + (d.lte.sinr || '--') + ' dB';
+        }
+        if (nrEl && d.nr) {
+          if (!d.nr.found) {
+            nrEl.textContent = 'No 5G NR detected — Stay on LTE';
+            nrEl.style.color = '#fbbf24';
+          } else {
+            var v = d.nr.pct >= 55 ? '5G Strong (' + d.nr.pct + '%) — Ready to Switch' : '5G Weak (' + d.nr.pct + '%) — Stay on LTE';
+            nrEl.textContent = (d.nr.band || 'NR') + ' · ' + v;
+            nrEl.style.color = d.nr.pct >= 55 ? '#34d399' : '#fbbf24';
+          }
+        }
+      }).catch(function () { if (nrEl) nrEl.textContent = 'Scan unavailable'; });
   }
 
   function applyMode() {
@@ -186,9 +220,9 @@
     var rBar = document.getElementById('skyos-rsrp-bar');
     var sLbl = document.getElementById('skyos-sinr-lbl');
     var sBar = document.getElementById('skyos-sinr-bar');
-    if (rLbl) rLbl.textContent = rsrpStr + (rsrpVal >= -80 ? ' · Very Strong' : rsrpVal >= -95 ? ' · Good' : ' · Fair');
+    if (rLbl) rLbl.textContent = Math.round(rsrpVal) + ' dBm' + (rsrpVal >= -80 ? ' · Very Strong' : rsrpVal >= -95 ? ' · Good' : ' · Fair');
     if (rBar) rBar.style.width = rsrpPct + '%';
-    if (sLbl) sLbl.textContent = sinrStr + (sinrVal >= 15 ? ' · Crystal Clear' : sinrVal >= 5 ? ' · Clean' : ' · Noisy');
+    if (sLbl) sLbl.textContent = Math.round(sinrVal) + ' dB' + (sinrVal >= 15 ? ' · Crystal Clear' : sinrVal >= 5 ? ' · Clean' : ' · Noisy');
     if (sBar) sBar.style.width = sinrPct + '%';
 
     histPct.push(pct); if (histPct.length > 60) histPct.shift();
@@ -196,6 +230,6 @@
     drawSpark();
   }
 
-  setTimeout(function () { applyMode(); refreshVerdict(); }, 600);
+  setTimeout(function () { applyMode(); refreshVerdict(); runNrRadar(); }, 600);
   setInterval(refreshVerdict, 2000);
 })();
