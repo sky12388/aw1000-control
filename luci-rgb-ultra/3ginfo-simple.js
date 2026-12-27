@@ -4,7 +4,7 @@
 
   var LS_KEY = 'skyos_3g_ux';
   var BAR_COLORS = ['#ef4444','#f97316','#f59e0b','#eab308','#84cc16','#22c55e','#10b981','#14b8a6','#06b6d4','#34d399'];
-  var histPct = [], histSinr = [];
+  var histPct = [], histSinr = [], histTemp = [];
 
   function getMode() { return localStorage.getItem(LS_KEY) || 'simple'; }
   function setMode(m) { localStorage.setItem(LS_KEY, m); applyMode(); }
@@ -72,7 +72,7 @@
       '    </div>' +
       '  </div>' +
       '  <div style="background:rgba(2,6,23,0.45);padding:10px 12px;border-radius:12px;border:1px solid rgba(148,163,184,0.15);">' +
-      '    <div style="display:flex;justify-content:space-between;font-size:0.75rem;color:#94a3b8;margin-bottom:4px;"><span>Live Signal &amp; SINR Sparkline (60 samples)</span><span style="color:#34d399;">● Live</span></div>' +
+      '    <div style="display:flex;justify-content:space-between;font-size:0.75rem;color:#94a3b8;margin-bottom:4px;"><span>Live Signal, SINR &amp; Thermal °C (60 samples)</span><span id="skyos-temp-lbl" style="color:#fbbf24;">--°C · ● Live</span></div>' +
       '    <svg id="skyos-spark" viewBox="0 0 300 54" style="width:100%;height:54px;display:block;"></svg>' +
       '  </div>' +
       '  <div id="skyos-radar-card" style="display:none;margin-top:12px;display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;">' +
@@ -93,7 +93,10 @@
       '    <a href="/cgi-bin/sky/admin/modem/lockband" style="padding:8px 14px;border-radius:12px;background:rgba(139,92,246,0.2);border:1px solid rgba(139,92,246,0.45);color:#c4b5fd;text-decoration:none;font-size:12px;font-weight:700;">Force 5G</a>' +
       '    <a href="/cgi-bin/sky/admin/modem/lockband" style="padding:8px 14px;border-radius:12px;background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.45);color:#fde68a;text-decoration:none;font-size:12px;font-weight:700;">Stable 4G LTE</a>' +
       '    <button id="skyos-scan-btn" type="button" style="padding:8px 14px;border-radius:12px;background:rgba(56,189,248,0.16);border:1px solid rgba(56,189,248,0.45);color:#7dd3fc;font-size:12px;font-weight:700;cursor:pointer;">Scan Neighbor Towers ↓</button>' +
+      '    <button id="skyos-sqm-btn" type="button" style="padding:8px 14px;border-radius:12px;background:rgba(245,158,11,0.16);border:1px solid rgba(245,158,11,0.45);color:#fde68a;font-size:12px;font-weight:700;cursor:pointer;">Gaming SQM: OFF</button>' +
+      '    <button id="skyos-bench-btn" type="button" style="padding:8px 14px;border-radius:12px;background:rgba(16,185,129,0.16);border:1px solid rgba(16,185,129,0.45);color:#34d399;font-size:12px;font-weight:700;cursor:pointer;">Benchmark This Tower</button>' +
       '  </div>' +
+      '  <div id="skyos-bench-out" style="margin-top:10px;font-size:0.78rem;color:#cbd5e1;"></div>' +
       '</div>' +
       '<details id="skyos-adv-drawer" style="margin-bottom:14px;">' +
       '  <summary style="cursor:pointer;padding:10px 14px;border-radius:12px;background:rgba(30,41,59,0.75);border:1px solid rgba(148,163,184,0.24);font-weight:700;font-size:0.88rem;color:#e2e8f0;">Advanced RF Telemetry (RX0-RX3, MIMO, MCS, Neighbor Cells)</summary>' +
@@ -109,6 +112,27 @@
       runNrRadar();
       var d = document.getElementById('skyos-adv-drawer');
       if (d) { d.open = true; d.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+    };
+    document.getElementById('skyos-sqm-btn').onclick = function () {
+      var btn = this;
+      var next = btn.dataset.mode === 'gaming' ? 'max' : 'gaming';
+      fetch('/cgi-bin/sky-enthusiast?action=sqm_set&mode=' + next, { cache: 'no-store' })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (d.error) { alert(d.message || d.error); return; }
+          btn.dataset.mode = d.mode;
+          btn.textContent = d.mode === 'gaming' ? 'Gaming SQM (cake): ON' : 'Gaming SQM: OFF';
+        }).catch(function () {});
+    };
+    document.getElementById('skyos-bench-btn').onclick = function () {
+      var out = document.getElementById('skyos-bench-out');
+      if (out) out.textContent = 'Running tower benchmark (ping + speed)...';
+      fetch('/cgi-bin/sky-enthusiast?action=bench', { cache: 'no-store' })
+        .then(function (r) { return r.json(); })
+        .then(function (d) {
+          if (d.error) { if (out) out.textContent = d.message || d.error; return; }
+          if (out) out.textContent = 'Latest: ' + (d.mbps || '--') + ' Mbps · ' + (d.ping || '--') + ' ms (Saved to Leaderboard)';
+        }).catch(function () { if (out) out.textContent = 'Benchmark failed'; });
     };
   }
 
@@ -172,7 +196,8 @@
     }
     svg.innerHTML =
       '<polyline fill="none" stroke="#34d399" stroke-width="2" points="' + pts(histPct, 100) + '"/>' +
-      '<polyline fill="none" stroke="#38bdf8" stroke-width="2" points="' + pts(histSinr, 30) + '"/>';
+      '<polyline fill="none" stroke="#38bdf8" stroke-width="2" points="' + pts(histSinr, 30) + '"/>' +
+      (histTemp.length > 1 ? '<polyline fill="none" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="3,2" points="' + pts(histTemp, 95) + '"/>' : '');
   }
 
   function refreshVerdict() {
@@ -227,6 +252,15 @@
 
     histPct.push(pct); if (histPct.length > 60) histPct.shift();
     histSinr.push(Math.max(0, sinrVal)); if (histSinr.length > 60) histSinr.shift();
+    fetch('/cgi-bin/sky-enthusiast?action=temp', { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (d.temp_c) {
+          histTemp.push(d.temp_c); if (histTemp.length > 60) histTemp.shift();
+          var tl = document.getElementById('skyos-temp-lbl');
+          if (tl) tl.textContent = d.temp_c + '°C · ● Live';
+        }
+      }).catch(function () {});
     drawSpark();
   }
 
